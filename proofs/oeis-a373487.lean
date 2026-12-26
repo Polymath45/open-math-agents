@@ -7,11 +7,11 @@ import OMAStatements.S_oeis_a373487
 -- The original OEIS witness has exponential 67 * 113² and derivative 113 * 247.
 open OMA.S_oeis_a373487 Finset
 
-private def k := primorial 66 + 2 * primorial 112
+def k := primorial 66 + 2 * primorial 112
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a373487.main) := fun h => by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a373487.main) := fun h ↦ by
   refine (h k ?_ 113 ?_).not_gt ?_
-  rw [a327860, primorialExp, ← prod_subset (filter_subset_filter _ (range_mono (show 114 ≤ k + 2 from ?_)))]
-  all_goals first | intro p hp hn | decide +kernel
+  rw [a327860, primorialExp, ← prod_subset (filter_subset_filter _ (range_mono (?_ : 114 ≤ k + 2)))]
+  all_goals first | intro p a c | decide +kernel
   have b : k < primorial 113 := by decide +kernel
   simp [digit, Nat.div_eq_of_lt (b.trans_le (primorial_mono (n := p - 1) (by grind)))]
