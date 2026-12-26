@@ -1,129 +1,116 @@
 import OMAReductions.R_oeis_a279144_R1_H2_R3_H3_R1_H1_R1_H2_R1
 
+-- Step oeis-a279144.R1.H2.R3.H3.R1.H1.R1.H2.R1.H1: hypothesis H1 of reduction oeis-a279144.R1.H2.R3.H3.R1.H1.R1.H2.R1
+-- Credit: @Polymath45
 -- Credit: @KoaOkano (packed evolution for the residue-five branch, PR #359328)
 -- Credit: @StarrySky123123 (arbitrary radius and the single-site residue-two certificate)
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/3a85fd08eaef545752298d180a3b8d45eea327ef/proofs/oeis-a279144.R1.H2.R3.H3.R1.H2.R1.H2.R1.H1.lean (via LTS Wiki)
 -- Source: https://oeis.org/A279144
+-- H1 by @walterreade, using the cell definition by @clementtrecourt.
+-- https://github.com/lefttosolve2/open-math-agents/blob/bb34c3a8825a76a35ebe2cb4d297419e1e25825a/reductions/oeis-a279144.R1.H2.R3.H3.R1.H1.R1.H2.R1.lean
 
-/-! # Rule 137, the phase 2 mod 6
+namespace Rule137Window
 
-Store a square of radius r as consecutive rows of 2r+1 bits.
-The proof below is uniform in r. One step costs one layer of padding.
-For this particular phase the cell at (10,0) alone is on throughout
-the 51 sampled times, so no second-site computation is needed.
--/
+open OMA.S_oeis_a279144 (cell)
 
-open OMA.S_oeis_a279144
+-- Coordinate (i,j) uses bit 300000 + i + 900*j.
+-- The proof below only reads sites whose entire backward cone is represented.
+private def key (i j : ℤ) : ℕ := (300000 + i + 900*j).toNat
 
-namespace Rule137
+-- Rule 137 has bits 0,3,7 on. This is the all-zero neighborhood,
+-- or an ON center and an odd number of ON axial neighbors.
+private def advance (s : ℕ) : ℕ :=
+  let e := s >>> 1
+  let w := s <<< 1
+  let n := s >>> 900
+  let d := s <<< 900
+  (s &&& (e ^^^ w ^^^ n ^^^ d)) ||| ((2^600000-1) ^^^ (s ||| e ||| w ||| n ||| d))
 
-def side (r : ℕ) := 2 * r + 1
+private def state : ℕ → ℕ
+  | 0 => 1 <<< 300000
+  | t+1 => advance (state t)
 
-def index (r : ℕ) (x y : ℤ) : ℕ :=
-  (x + r).toNat + side r * (y + r).toNat
+private def six (s : ℕ) : ℕ :=
+  advance (advance (advance (advance (advance (advance s)))))
 
-def update (r u a b c d : ℕ) : ℕ :=
-  ((u ||| a ||| b ||| c ||| d) ^^^ (2 ^ (side r * side r) - 1)) |||
-    (u &&& (a ^^^ b ^^^ c ^^^ d))
+-- (10,0) and (9,1) have these indices for the chosen row stride.
+private def seen (s : ℕ) : Bool := s.testBit 300010 || s.testBit 300909
 
-def board (r : ℕ) : ℕ → ℕ
-  | 0 => 2 ^ index r 0 0
-  | t + 1 =>
-    let z := board r t
-    update r z (z >>> 1) (z <<< 1) (z >>> side r) (z <<< side r)
+private def certify : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | k+1, t, s =>
+    decide (t % 6 = 2 → seen (six s) = seen s) && certify k (t+1) (advance s)
 
-theorem truth_table : ∀ u a b c d : Bool,
-    (137 : ℕ).testBit (u.toNat + 2 * (a.toNat + b.toNat + c.toNat + d.toNat)) =
-    (((u || a || b || c || d) ^^ true) || (u && (a ^^ b ^^ c ^^ d))) := by decide
-
-lemma center (r : ℕ) (x y : ℤ) (a : -(r : ℤ) ≤ x) (b : x ≤ r)
-    (c : -(r : ℤ) ≤ y) :
-    index r x y = index r 0 0 ↔ x = 0 ∧ y = 0 := by
-  constructor
-  · intro eq
-    have hx : (x + r).toNat < side r := by unfold side; omega
-    have h0 : (0 + (r : ℤ)).toNat < side r := by unfold side; omega
-    have hm := congrArg (fun z => z % side r) eq
-    change index r x y % side r = index r 0 0 % side r at hm
-    unfold index at hm eq
-    rw [Nat.add_mul_mod_self_left, Nat.add_mul_mod_self_left,
-      Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt h0] at hm
-    rw [hm] at eq
-    have hy := Nat.mul_left_cancel (by unfold side; omega : 0 < side r)
-      (Nat.add_left_cancel eq)
-    omega
-  · rintro ⟨rfl, rfl⟩
-    rfl
-
-/-- The packed update agrees with the infinite lattice at every site
-whose entire backward light cone is inside the initial square. -/
-theorem accurate (r t : ℕ) (x y : ℤ)
-    (a : -(r : ℤ) + t ≤ x) (b : x ≤ (r : ℤ) - t)
-    (c : -(r : ℤ) + t ≤ y) (d : y ≤ (r : ℤ) - t) :
-    cell 137 t x y = (board r t).testBit (index r x y) := by
-  induction t generalizing x y with
-  | zero =>
-    rw [cell, board, Nat.testBit_two_pow]
-    apply Bool.eq_iff_iff.mpr
-    simp only [decide_eq_true_eq]
-    have eq := center r x y (by omega) (by omega) (by omega)
-    exact eq.symm.trans eq_comm
-  | succ t ih =>
-    have hx : (x + r).toNat < side r := by unfold side; omega
-    have hy : (y + r).toNat < side r := by unfold side; omega
-    have h0 : side r ≤ index r x y := by
-      have h := Nat.le_mul_of_pos_right (side r) (by omega : 0 < (y + r).toNat)
-      unfold index
-      omega
-    have h1 : index r x y < side r * side r := by
-      unfold index
-      calc
-        _ < side r + side r * (y + r).toNat := Nat.add_lt_add_right hx _
-        _ = side r * ((y + r).toNat + 1) := by ring
-        _ ≤ _ := Nat.mul_le_mul_left _ hy
-    have he : 1 + index r x y = index r (x + 1) y := by unfold index; omega
-    have hw : index r x y - 1 = index r (x - 1) y := by unfold index; omega
-    have hn : side r + index r x y = index r x (y + 1) := by
-      unfold index
-      rw [show (y + 1 + r).toNat = (y + r).toNat + 1 by omega]
-      ring
-    have hs : index r x y - side r = index r x (y - 1) := by
-      have e : index r x y = index r x (y - 1) + side r := by
-        unfold index
-        rw [show (y + r).toNat = (y - 1 + r).toNat + 1 by omega]
-        ring
-      omega
-    have hpos : 1 ≤ index r x y := by unfold side at h0; omega
-    rw [cell, board]
-    dsimp only
-    rw [truth_table, ih x y (by omega) (by omega) (by omega) (by omega),
-      ih (x+1) y (by omega) (by omega) (by omega) (by omega),
-      ih (x-1) y (by omega) (by omega) (by omega) (by omega),
-      ih x (y+1) (by omega) (by omega) (by omega) (by omega),
-      ih x (y-1) (by omega) (by omega) (by omega) (by omega)]
-    simp only [update, Nat.testBit_and, Nat.testBit_or, Nat.testBit_xor,
-      Nat.testBit_shiftLeft, Nat.testBit_shiftRight, Nat.testBit_two_pow_sub_one,
-      decide_eq_true h1, decide_eq_true h0, decide_eq_true hpos,
-      Bool.true_and, he, hw, hn, hs]
-
--- The last endpoint is 314, so a radius of 314 + 10 suffices.
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 5000000 in
-private theorem sample : ∀ j : Fin 51,
-    (board 324 (14 + 6 * j.val)).testBit (index 324 10 0) = true := by
+private theorem truth :
+    ∀ c e w n d : Bool,
+    ((c && (e ^^ w ^^ n ^^ d)) || (true ^^ (c || e || w || n || d))) =
+    (137 : ℕ).testBit (c.toNat + 2*(e.toNat + w.toNat + n.toNat + d.toNat)) := by
   decide +kernel
 
-theorem lit (t : ℕ) (lo : 12 ≤ t) (hi : t ≤ 314) (phase : t % 6 = 2) :
-    cell 137 t 10 0 = true := by
-  have h := sample ⟨(t - 14) / 6, by omega⟩
-  change (board 324 (14 + 6 * ((t - 14) / 6))).testBit (index 324 10 0) = true at h
-  rw [show 14 + 6 * ((t - 14) / 6) = t by omega] at h
-  exact (accurate 324 t 10 0 (by omega) (by omega) (by omega) (by omega)).trans h
+private theorem advance_bit (s k : ℕ) (lo : 900 ≤ k) (hi : k < 600000) :
+    (advance s).testBit k =
+    (137 : ℕ).testBit ((s.testBit k).toNat + 2 * ((s.testBit (1+k)).toNat +
+      (s.testBit (k-1)).toNat + (s.testBit (900+k)).toNat +
+      (s.testBit (k-900)).toNat)) := by
+  simp only [advance, Nat.testBit_or, Nat.testBit_and, Nat.testBit_xor,
+    Nat.testBit_shiftRight, Nat.testBit_shiftLeft, Nat.testBit_two_pow_sub_one,
+    decide_eq_true (show k ≥ 1 by omega), decide_eq_true lo, decide_eq_true hi, Bool.true_and]
+  exact truth _ _ _ _ _
 
-end Rule137
+-- The rectangle shrinks by one unit on each side at every time step.
+-- A bit outside it is never used in computing any of the claimed values.
+private theorem correct (t : ℕ) (i j : ℤ)
+    (l : (t : ℤ) - 318 ≤ i) (r : i ≤ 340 - (t : ℤ))
+    (b : (t : ℤ) - 318 ≤ j) (u : j ≤ 320 - (t : ℤ)) :
+    (state t).testBit (key i j) = cell 137 t i j := by
+  induction t generalizing i j with
+  | zero =>
+    rw [state, Nat.testBit_shiftLeft, cell, Bool.eq_iff_iff, Bool.and_eq_true,
+        Nat.testBit_one_eq_true_iff_self_eq_zero, decide_eq_true_eq, decide_eq_true_eq]
+    unfold key
+    omega
+  | succ t ih =>
+    have lo : 900 ≤ key i j := by unfold key; omega
+    have hi : key i j < 600000 := by unfold key; omega
+    have e : 1 + key i j = key (i+1) j := by unfold key; omega
+    have w : key i j - 1 = key (i-1) j := by unfold key; omega
+    have n : 900 + key i j = key i (j+1) := by unfold key; omega
+    have d : key i j - 900 = key i (j-1) := by unfold key; omega
+    rw [state, cell, advance_bit _ _ lo hi, e, w, n, d]
+    rw [ih i j (by omega) (by omega) (by omega) (by omega),
+        ih (i+1) j (by omega) (by omega) (by omega) (by omega),
+        ih (i-1) j (by omega) (by omega) (by omega) (by omega),
+        ih i (j+1) (by omega) (by omega) (by omega) (by omega),
+        ih i (j-1) (by omega) (by omega) (by omega) (by omega)]
+
+private theorem extract {k t u : ℕ} (good : certify k t (state t) = true)
+    (lo : t ≤ u) (hi : u < t+k) (phase : u % 6 = 2) :
+    seen (state (u+6)) = seen (state u) := by
+  induction k generalizing t with
+  | zero => omega
+  | succ k ih =>
+    rw [certify, Bool.and_eq_true] at good
+    by_cases h : u = t
+    · subst u
+      exact (of_decide_eq_true good.1) phase
+    · exact ih (t := t+1) good.2 (by omega) (by omega)
+
+set_option maxRecDepth 6000 in
+set_option maxHeartbeats 1500000 in
+private theorem certificate : certify 301 12 (state 12) = true := by
+  decide +kernel
+
+private theorem decode (t : ℕ) (ht : t ≤ 318) :
+    seen (state t) = (cell 137 t 10 0 || cell 137 t 9 1) := by
+  have idx : 300010 = key 10 0 := by decide
+  have idy : 300909 = key 9 1 := by decide
+  rw [seen, idx, idy,
+    correct t 10 0 (by omega) (by omega) (by omega) (by omega),
+    correct t 9 1 (by omega) (by omega) (by omega) (by omega)]
+
+end Rule137Window
 
 theorem OMA.solution : OMA.R_oeis_a279144_R1_H2_R3_H3_R1_H1_R1_H2_R1.H1 := by
   intro t lo hi phase
-  rw [Rule137.lit t lo (by omega) phase,
-    Rule137.lit (t + 6) (by omega) (by omega) (by omega)]
-  rfl
+  rw [← Rule137Window.decode (t+6) (by omega), ← Rule137Window.decode t (by omega)]
+  exact Rule137Window.extract Rule137Window.certificate lo (by omega) phase

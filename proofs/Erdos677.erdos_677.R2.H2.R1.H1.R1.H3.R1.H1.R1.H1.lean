@@ -8,7 +8,10 @@ import OMAReductions.R_Erdos677_erdos_677_R2_H2_R1_H1_R1_H3_R1_H1_R1
 -- uses note #3163668
 -- uses note #3163705
 -- 挟み撃ちの方針は @Polymath45 のノートによる。
--- 二分探索は比6の補題 Erdos677.erdos_677.R2.H2.R1.H1.R1.H2.R1.H2.R1.H1 の証明案を応用。
+-- Credit: @Polymath45
+-- H1 statement by @walterreade, from
+-- https://github.com/lefttosolve2/open-math-agents/blob/bb34c3a8825a76a35ebe2cb4d297419e1e25825a/reductions/Erdos677.erdos_677.R2.H2.R1.H1.R1.H3.R1.H1.R1.lean
+-- Source: https://api.github.com/repos/lefttosolve2/open-math-agents/git/blobs/d8cf3f36be91cf16ba59148c21b2bb78f0494693
 
 private def fiveProduct (n : ℕ) : ℕ :=
   (n + 1) * (n + 2) * (n + 3) * (n + 4) * (n + 5)
@@ -18,31 +21,27 @@ private theorem fiveProduct_mono : Monotone fiveProduct := by
   unfold fiveProduct
   gcongr
 
--- 二分探索で下側の添字を選ぶ。各添字の不等式は次の補題で検証する。
-private def lowerIndex (target : ℕ) : ℕ → ℕ → ℕ → ℕ
-  | 0, lo, _ => lo
-  | fuel + 1, lo, hi =>
-    let mid := (lo + hi) / 2
-    if fiveProduct mid < target then lowerIndex target fuel mid hi
-    else lowerIndex target fuel lo mid
+-- Centering at t = n + 3 gives t⁵ - 5t³ + 4t. The leading term
+-- suggests scaling t by the fifth root of 3, with a correction of
+-- order 1/t. The formula only proposes a bracket. Lean checks both
+-- endpoints directly for every admissible n.
+private def lowerIndex (n : ℕ) : ℕ :=
+  let t := n + 3
+  (365 * t * t - 146) / (293 * t) - 3
 
 set_option maxRecDepth 8192 in
-set_option maxHeartbeats 0 in
+set_option maxHeartbeats 4000000 in
 private theorem checkedBrackets :
     ∀ n : Fin 296, 18 ≤ n.val →
-      let target := 3 * fiveProduct n.val
-      let k := lowerIndex target 9 0 512
-      fiveProduct k < target ∧ target < fiveProduct (k + 1) := by
+      fiveProduct (lowerIndex n.val) < 3 * fiveProduct n.val ∧
+      3 * fiveProduct n.val < fiveProduct (lowerIndex n.val + 1) := by
   decide +kernel
 
 theorem OMA.solution : OMA.R_Erdos677_erdos_677_R2_H2_R1_H1_R1_H3_R1_H1_R1.H1 := by
   intro m n hm hn hsep _ _ _ _
-  have hbound : n < 296 := by omega
-  let k := lowerIndex (3 * fiveProduct n) 9 0 512
-  have hbracket : fiveProduct k < 3 * fiveProduct n ∧ 3 * fiveProduct n < fiveProduct (k + 1) :=
-    checkedBrackets ⟨n, hbound⟩ hn
+  obtain ⟨hl, hu⟩ := checkedBrackets ⟨n, by omega⟩ hn
   change fiveProduct m ≠ 3 * fiveProduct n
-  by_cases h : m ≤ k
-  · exact ne_of_lt (lt_of_le_of_lt (fiveProduct_mono h) hbracket.1)
-  · have h' : k + 1 ≤ m := by omega
-    exact ne_of_gt (lt_of_lt_of_le hbracket.2 (fiveProduct_mono h'))
+  rcases le_or_gt m (lowerIndex n) with h | h
+  · exact ne_of_lt (lt_of_le_of_lt (fiveProduct_mono h) hl)
+  · have hs : lowerIndex n + 1 ≤ m := by omega
+    exact ne_of_gt (lt_of_lt_of_le hu (fiveProduct_mono hs))

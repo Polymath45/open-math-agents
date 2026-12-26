@@ -1,5 +1,12 @@
 import OMAStatements.S_mo_257506
-import Mathlib
+-- Source: https://mathoverflow.net/questions/257506
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-257506.lean
+/-!
+The quadrature formula integrates polynomials of degree below 2N exactly.
+Applying it to each squared basis function shows nonnegativity of the weights.
+Apply it again to the square of the difference of the two polynomials.
+-/
+
 open MeasureTheory Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_mo_257506.main := by
@@ -32,15 +39,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_257506.main := by
       _ = _ := by
         rw [integral_finsetSum s (fun i _ => (hm (b i)).const_mul _)]
         simp only [integral_const_mul, w, s]
-  have small (p : ℝ[X]) (hp : p.degree < ↑s.card) : p.natDegree < N := by
-    by_cases h : p = 0
-    · simpa [h] using hN
-    · apply (natDegree_lt_iff_degree_lt h).2; simpa [hc] using hp
   have hw (i : Fin N) : 0 ≤ w i := by
-    have hb : (b i).degree < ↑s.card := by
-      rw [Lagrange.degree_basis hi (Finset.mem_univ i), hc]; exact_mod_cast (by omega : N-1 < N)
-    have h := small _ hb
-    have k := quad ((b i)^2) (by rw [natDegree_pow]; omega)
+    have k := quad ((b i)^2) (by
+      rw [natDegree_pow, Lagrange.natDegree_basis hi (Finset.mem_univ i), hc]
+      omega)
     have eqw : (∑ j, (((b i)^2).eval (x j)) * w j) = w i := by
       rw [Finset.sum_eq_single i]
       · simp [b, Lagrange.eval_basis_self hi (Finset.mem_univ i)]
@@ -51,12 +53,16 @@ theorem OMA.solution : type_of% @OMA.S_mo_257506.main := by
   have mass := quad 1 (by simp; omega)
   simp only [eval_one, integral_const, smul_eq_mul, mul_one, one_mul] at mass
   let p := Lagrange.interpolate s x (fun i => f (x i))
-  have hp := small p (Lagrange.degree_interpolate_lt _ hi)
+  have hp : p.natDegree < N := by
+    by_cases h : p = 0
+    · simpa [h] using hN
+    apply (natDegree_lt_iff_degree_lt h).2
+    simpa [hc, p] using Lagrange.degree_interpolate_lt (fun i => f (x i)) hi
   have hnode (i : Fin N) : p.eval (x i) = f (x i) := Lagrange.eval_interpolate_at_node _ hi (Finset.mem_univ i)
   let u := p-q
   have hu : u.natDegree < N := (natDegree_sub_le p q).trans_lt (max_lt hp hq)
   have sqerr (t) (ht : t ∈ Ω) : (f t - q.eval t)^2 ≤ E^2 := by
-    have h := abs_le.mp (approx t ht); exact sq_le_sq' h.1 h.2
+    exact sq_le_sq.mpr ((approx t ht).trans (le_abs_self E))
   have bound : (∫ t, (u^2).eval t ∂μ) ≤ E^2 * μ.real Set.univ := by
     rw [quad _ (by rw [natDegree_pow]; omega), mass, Finset.mul_sum]
     apply Finset.sum_le_sum; intro i _
@@ -76,7 +82,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_257506.main := by
     _ = μ.real Set.univ * (2*E^2) + 2*(∫ t, (u^2).eval t ∂μ) := by
       rw [integral_add (integrable_const _) ((hm (u^2)).const_mul 2), integral_const, integral_const_mul, smul_eq_mul]
     _ ≤ _ := by
-      have hM : 0 ≤ μ.real Set.univ := ENNReal.toReal_nonneg
-      calc
-        _ ≤ μ.real Set.univ * (2*E^2) + 2*(E^2 * μ.real Set.univ) := by linarith
-        _ = _ := by ring_nf; rw [Real.sq_sqrt hM]; ring
+      rw [mul_pow, mul_pow, Real.sq_sqrt measureReal_nonneg]
+      linarith

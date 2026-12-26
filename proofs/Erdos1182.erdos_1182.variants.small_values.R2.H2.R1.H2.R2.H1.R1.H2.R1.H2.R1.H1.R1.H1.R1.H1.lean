@@ -4,6 +4,11 @@ import OMAReductions.R_Erdos1182_erdos_1182_variants_small_values_R2_H2_R1_H2_R2
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/369861
 -- Related construction: https://github.com/lefttosolve2/open-math-agents/pull/373030
 
+-- Credit: @Polymath45
+-- Source: https://api.github.com/repos/lefttosolve2/open-math-agents/git/blobs/92a9f4c21ce4761a73967d7d4b12ce8ab52478e5
+-- Shortening of @MonMothma1ABY's classification. A single induction on the
+-- outside graph catalogue handles all 132 rows for both quotient orders.
+
 /-
 # The two exceptional models on eighteen vertices
 
@@ -533,572 +538,206 @@ def row (D : ℕ) (cores : List ℕ) (k m : ℕ) : List (List ℕ) → List ℕ 
   | a :: as, c :: cs => cell D cores k m a c && row D cores k m as cs
   | _, _ => false
 
+/-- Match the catalogue of outside graphs to the corresponding lists of
+cell certificates. Missing trailing rows stand for the empty list. Such a
+row succeeds only if there is no choice of distinct neighbour masks. -/
+private def sweep (D : ℕ) (cores : List ℕ) (k : ℕ) : List ℕ → List (List ℕ) → Bool
+  | [], _ => true
+  | m :: ms, certs =>
+    row D cores k m ((options k m).sublistsLen (D-k)) (certs.headD []) &&
+      sweep D cores k ms certs.tail
+
+/-- Every graph in a successful sweep has a certificate for all its cells. -/
+private theorem swept {D k m : ℕ} {cores ms : List ℕ} {certs : List (List ℕ)}
+    (h : sweep D cores k ms certs = true) (hm : m ∈ ms) :
+    ∃ cs, row D cores k m ((options k m).sublistsLen (D-k)) cs = true := by
+  induction ms generalizing certs with
+  | nil => simp at hm
+  | cons x xs ih =>
+    simp only [sweep, Bool.and_eq_true] at h
+    rcases List.mem_cons.mp hm with rfl | hx
+    · exact ⟨_, h.1⟩
+    · exact ih h.2 hx
+
 def cores10 : List ℕ := [13642842546401237675740316544, 28524695824947432552691204992]
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x0x0 : row 9 cores10 0 0 ((options 0 0).sublistsLen 9) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x1x0 : row 9 cores10 1 0 ((options 1 0).sublistsLen 8) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x2x0 : row 9 cores10 2 0 ((options 2 0).sublistsLen 7) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x2x1 : row 9 cores10 2 130 ((options 2 130).sublistsLen 7) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x3x0 : row 9 cores10 3 0 ((options 3 0).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x3x1 : row 9 cores10 3 33280 ((options 3 33280).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x3x2 : row 9 cores10 3 49668 ((options 3 49668).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x0 : row 9 cores10 4 0 ((options 4 0).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x1 : row 9 cores10 4 8519680 ((options 4 8519680).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x2 : row 9 cores10 4 12715008 ((options 4 12715008).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x3 : row 9 cores10 4 2130440 ((options 4 2130440).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x4 : row 9 cores10 4 10650120 ((options 4 10650120).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x5 : row 9 cores10 4 14812168 ((options 4 14812168).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x4x6 : row 9 cores10 4 6342156 ((options 4 6342156).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x0 : row 9 cores10 5 0 ((options 5 0).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x1 : row 9 cores10 5 2181038080 ((options 5 2181038080).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x2 : row 9 cores10 5 3255042048 ((options 5 3255042048).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x3 : row 9 cores10 5 545392640 ((options 5 545392640).sublistsLen 4) [165] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x4 : row 9 cores10 5 2726430720 ((options 5 2726430720).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x5 : row 9 cores10 5 3791915008 ((options 5 3791915008).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x6 : row 9 cores10 5 1623591936 ((options 5 1623591936).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x7 : row 9 cores10 5 1355154448 ((options 5 1355154448).sublistsLen 4) [281764239446446] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x8 : row 9 cores10 5 813828112 ((options 5 813828112).sublistsLen 4) [157] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x9 : row 9 cores10 5 2994866192 ((options 5 2994866192).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x10 : row 9 cores10 5 4060350480 ((options 5 4060350480).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x11 : row 9 cores10 5 1892027408 ((options 5 1892027408).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x12 : row 9 cores10 5 815958552 ((options 5 815958552).sublistsLen 4) [281789102838451,281720132752306,281651145954466,281582409770401,281513942021521] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x5x13 : row 9 cores10 5 1894124568 ((options 5 1894124568).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x0 : row 9 cores10 6 0 ((options 6 0).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x1 : row 9 cores10 6 558345748480 ((options 6 558345748480).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x2 : row 9 cores10 6 833290764288 ((options 6 833290764288).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x3 : row 9 cores10 6 139620515840 ((options 6 139620515840).sublistsLen 3) [6,6,6,6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x4 : row 9 cores10 6 697966264320 ((options 6 697966264320).sublistsLen 3) [6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x5 : row 9 cores10 6 970730242048 ((options 6 970730242048).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x6 : row 9 cores10 6 415639535616 ((options 6 415639535616).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x7 : row 9 cores10 6 346919538688 ((options 6 346919538688).sublistsLen 3) [4,5,4,6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x8 : row 9 cores10 6 208339996672 ((options 6 208339996672).sublistsLen 3) [5,5,6,6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x9 : row 9 cores10 6 766685745152 ((options 6 766685745152).sublistsLen 3) [5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x10 : row 9 cores10 6 1039449722880 ((options 6 1039449722880).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x11 : row 9 cores10 6 484359016448 ((options 6 484359016448).sublistsLen 3) [4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x12 : row 9 cores10 6 208885389312 ((options 6 208885389312).sublistsLen 3) [4,3,4,3,5,2,2,1,1,1] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x13 : row 9 cores10 6 484895889408 ((options 6 484895889408).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x14 : row 9 cores10 6 415639535746 ((options 6 415639535746).sublistsLen 3) [4,4,2,2] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x15 : row 9 cores10 6 764785857552 ((options 6 764785857552).sublistsLen 3) [3,3,1,1] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x16 : row 9 cores10 6 34905131040 ((options 6 34905131040).sublistsLen 3) [5,5,5,5,4,3,6,6,6,6,4,6,6,6,2,6,4,4,6,6,6,3,6,6,6,1,3,6,3,6,6,6,6,6,0,6,6,6,6,2,1,6,6,6,6,6,2,6,2,0,6,6,1,1,0,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x17 : row 9 cores10 6 593250879520 ((options 6 593250879520).sublistsLen 3) [5,5,4,4,1,3,6,6,6,0,1,6,6,6,2,0,1,1,0,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x18 : row 9 cores10 6 868195895328 ((options 6 868195895328).sublistsLen 3) [4,3,5,0,5,2,0,1,0,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x19 : row 9 cores10 6 174525646880 ((options 6 174525646880).sublistsLen 3) [4,3,4,3,5,2,2,6,1,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x20 : row 9 cores10 6 732871395360 ((options 6 732871395360).sublistsLen 3) [3,2,1,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x21 : row 9 cores10 6 450536146976 ((options 6 450536146976).sublistsLen 3) [4,4,4,4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x22 : row 9 cores10 6 869274094624 ((options 6 869274094624).sublistsLen 3) [1] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x23 : row 9 cores10 6 106334261280 ((options 6 106334261280).sublistsLen 3) [4,5,4,6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x24 : row 9 cores10 6 664680009760 ((options 6 664680009760).sublistsLen 3) [4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x25 : row 9 cores10 6 381279277088 ((options 6 381279277088).sublistsLen 3) [4,5,4,5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x26 : row 9 cores10 6 242699735072 ((options 6 242699735072).sublistsLen 3) [5,5,5,5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x27 : row 9 cores10 6 801045483552 ((options 6 801045483552).sublistsLen 3) [5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x28 : row 9 cores10 6 1073809461280 ((options 6 1073809461280).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x29 : row 9 cores10 6 518718754848 ((options 6 518718754848).sublistsLen 3) [4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x30 : row 9 cores10 6 243245127712 ((options 6 243245127712).sublistsLen 3) [4,3,4,3,5,2,2,1,1,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x31 : row 9 cores10 6 519255627808 ((options 6 519255627808).sublistsLen 3) [4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x32 : row 9 cores10 6 664682140200 ((options 6 664682140200).sublistsLen 3) [1,0,2,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x33 : row 9 cores10 6 450271938096 ((options 6 450271938096).sublistsLen 3) [0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x34 : row 9 cores10 6 104434373680 ((options 6 104434373680).sublistsLen 3) [4,3,3,362448126780,2,1,1,0,0,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x35 : row 9 cores10 6 243513563184 ((options 6 243513563184).sublistsLen 3) [4,3,4,3,4,2,2,0,0,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x36 : row 9 cores10 6 519524063280 ((options 6 519524063280).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row10x6x37 : row 9 cores10 6 242412821560 ((options 6 242412821560).sublistsLen 3) [] = true := by decide +kernel
-set_option maxHeartbeats 4000000 in
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x0 : sweep 9 cores10 0 (cats 0) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x1 : sweep 9 cores10 1 (cats 1) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x2 : sweep 9 cores10 2 (cats 2) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x3 : sweep 9 cores10 3 (cats 3) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x4 : sweep 9 cores10 4 (cats 4) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x5 : sweep 9 cores10 5 (cats 5) [
+    [],
+    [],
+    [],
+    [165],
+    [],
+    [],
+    [],
+    [281764239446446],
+    [157],
+    [],
+    [],
+    [],
+    [281789102838451, 281720132752306, 281651145954466, 281582409770401, 281513942021521]] = true := by decide +kernel
+
+set_option maxHeartbeats 30000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep10x6 : sweep 9 cores10 6 (cats 6) [
+    [],
+    [],
+    [],
+    [6, 6, 6, 6],
+    [6],
+    [],
+    [],
+    [4, 5, 4, 6],
+    [5, 5, 6, 6],
+    [5],
+    [],
+    [4],
+    [4, 3, 4, 3, 5, 2, 2, 1, 1, 1],
+    [],
+    [4, 4, 2, 2],
+    [3, 3, 1, 1],
+    [5, 5, 5, 5, 4, 3, 6, 6, 6, 6, 4, 6, 6, 6, 2, 6, 4, 4, 6, 6, 6, 3, 6, 6, 6, 1, 3, 6, 3, 6, 6, 6, 6, 6, 0, 6, 6, 6, 6, 2, 1, 6, 6, 6, 6, 6, 2, 6, 2, 0, 6, 6, 1, 1, 0, 0],
+    [5, 5, 4, 4, 1, 3, 6, 6, 6, 0, 1, 6, 6, 6, 2, 0, 1, 1, 0, 0],
+    [4, 3, 5, 0, 5, 2, 0, 1, 0, 0],
+    [4, 3, 4, 3, 5, 2, 2, 6, 1, 0],
+    [3, 2, 1, 0],
+    [4, 4, 4, 4],
+    [1],
+    [4, 5, 4, 6],
+    [4],
+    [4, 5, 4, 5],
+    [5, 5, 5, 5],
+    [5],
+    [],
+    [4],
+    [4, 3, 4, 3, 5, 2, 2, 1, 1, 0],
+    [4],
+    [1, 0, 2, 0],
+    [0],
+    [4, 3, 3, 362448126780, 2, 1, 1, 0, 0, 0],
+    [4, 3, 4, 3, 4, 2, 2, 0, 0, 0]] = true := by decide +kernel
+
 private theorem rows10 (k : ℕ) (hk : k ≤ 6) (m : ℕ) (hm : m ∈ cats k) :
     ∃ cs, row 9 cores10 k m ((options k m).sublistsLen (9-k)) cs = true := by
   interval_cases k
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl
-    · exact ⟨_, row10x0x0⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl
-    · exact ⟨_, row10x1x0⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl
-    · exact ⟨_, row10x2x0⟩
-    · exact ⟨_, row10x2x1⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl
-    · exact ⟨_, row10x3x0⟩
-    · exact ⟨_, row10x3x1⟩
-    · exact ⟨_, row10x3x2⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row10x4x0⟩
-    · exact ⟨_, row10x4x1⟩
-    · exact ⟨_, row10x4x2⟩
-    · exact ⟨_, row10x4x3⟩
-    · exact ⟨_, row10x4x4⟩
-    · exact ⟨_, row10x4x5⟩
-    · exact ⟨_, row10x4x6⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row10x5x0⟩
-    · exact ⟨_, row10x5x1⟩
-    · exact ⟨_, row10x5x2⟩
-    · exact ⟨_, row10x5x3⟩
-    · exact ⟨_, row10x5x4⟩
-    · exact ⟨_, row10x5x5⟩
-    · exact ⟨_, row10x5x6⟩
-    · exact ⟨_, row10x5x7⟩
-    · exact ⟨_, row10x5x8⟩
-    · exact ⟨_, row10x5x9⟩
-    · exact ⟨_, row10x5x10⟩
-    · exact ⟨_, row10x5x11⟩
-    · exact ⟨_, row10x5x12⟩
-    · exact ⟨_, row10x5x13⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row10x6x0⟩
-    · exact ⟨_, row10x6x1⟩
-    · exact ⟨_, row10x6x2⟩
-    · exact ⟨_, row10x6x3⟩
-    · exact ⟨_, row10x6x4⟩
-    · exact ⟨_, row10x6x5⟩
-    · exact ⟨_, row10x6x6⟩
-    · exact ⟨_, row10x6x7⟩
-    · exact ⟨_, row10x6x8⟩
-    · exact ⟨_, row10x6x9⟩
-    · exact ⟨_, row10x6x10⟩
-    · exact ⟨_, row10x6x11⟩
-    · exact ⟨_, row10x6x12⟩
-    · exact ⟨_, row10x6x13⟩
-    · exact ⟨_, row10x6x14⟩
-    · exact ⟨_, row10x6x15⟩
-    · exact ⟨_, row10x6x16⟩
-    · exact ⟨_, row10x6x17⟩
-    · exact ⟨_, row10x6x18⟩
-    · exact ⟨_, row10x6x19⟩
-    · exact ⟨_, row10x6x20⟩
-    · exact ⟨_, row10x6x21⟩
-    · exact ⟨_, row10x6x22⟩
-    · exact ⟨_, row10x6x23⟩
-    · exact ⟨_, row10x6x24⟩
-    · exact ⟨_, row10x6x25⟩
-    · exact ⟨_, row10x6x26⟩
-    · exact ⟨_, row10x6x27⟩
-    · exact ⟨_, row10x6x28⟩
-    · exact ⟨_, row10x6x29⟩
-    · exact ⟨_, row10x6x30⟩
-    · exact ⟨_, row10x6x31⟩
-    · exact ⟨_, row10x6x32⟩
-    · exact ⟨_, row10x6x33⟩
-    · exact ⟨_, row10x6x34⟩
-    · exact ⟨_, row10x6x35⟩
-    · exact ⟨_, row10x6x36⟩
-    · exact ⟨_, row10x6x37⟩
+  · exact swept sweep10x0 hm
+  · exact swept sweep10x1 hm
+  · exact swept sweep10x2 hm
+  · exact swept sweep10x3 hm
+  · exact swept sweep10x4 hm
+  · exact swept sweep10x5 hm
+  · exact swept sweep10x6 hm
+
 def cores11 : List ℕ := [19485704522121043444085448349714304, 19525040715033025642110652181251840, 40303100473299750016400483134211840, 97409472833784291732803921927243296]
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x0x0 : row 10 cores11 0 0 ((options 0 0).sublistsLen 10) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x1x0 : row 10 cores11 1 0 ((options 1 0).sublistsLen 9) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x2x0 : row 10 cores11 2 0 ((options 2 0).sublistsLen 8) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x2x1 : row 10 cores11 2 130 ((options 2 130).sublistsLen 8) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x3x0 : row 10 cores11 3 0 ((options 3 0).sublistsLen 7) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x3x1 : row 10 cores11 3 33280 ((options 3 33280).sublistsLen 7) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x3x2 : row 10 cores11 3 49668 ((options 3 49668).sublistsLen 7) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x0 : row 10 cores11 4 0 ((options 4 0).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x1 : row 10 cores11 4 8519680 ((options 4 8519680).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x2 : row 10 cores11 4 12715008 ((options 4 12715008).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x3 : row 10 cores11 4 2130440 ((options 4 2130440).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x4 : row 10 cores11 4 10650120 ((options 4 10650120).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x5 : row 10 cores11 4 14812168 ((options 4 14812168).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x4x6 : row 10 cores11 4 6342156 ((options 4 6342156).sublistsLen 6) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x0 : row 10 cores11 5 0 ((options 5 0).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x1 : row 10 cores11 5 2181038080 ((options 5 2181038080).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x2 : row 10 cores11 5 3255042048 ((options 5 3255042048).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x3 : row 10 cores11 5 545392640 ((options 5 545392640).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x4 : row 10 cores11 5 2726430720 ((options 5 2726430720).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x5 : row 10 cores11 5 3791915008 ((options 5 3791915008).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x6 : row 10 cores11 5 1623591936 ((options 5 1623591936).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x7 : row 10 cores11 5 1355154448 ((options 5 1355154448).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x8 : row 10 cores11 5 813828112 ((options 5 813828112).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x9 : row 10 cores11 5 2994866192 ((options 5 2994866192).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x10 : row 10 cores11 5 4060350480 ((options 5 4060350480).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x11 : row 10 cores11 5 1892027408 ((options 5 1892027408).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x12 : row 10 cores11 5 815958552 ((options 5 815958552).sublistsLen 5) [573949956688017] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x5x13 : row 10 cores11 5 1894124568 ((options 5 1894124568).sublistsLen 5) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x0 : row 10 cores11 6 0 ((options 6 0).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x1 : row 10 cores11 6 558345748480 ((options 6 558345748480).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x2 : row 10 cores11 6 833290764288 ((options 6 833290764288).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x3 : row 10 cores11 6 139620515840 ((options 6 139620515840).sublistsLen 4) [6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x4 : row 10 cores11 6 697966264320 ((options 6 697966264320).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x5 : row 10 cores11 6 970730242048 ((options 6 970730242048).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x6 : row 10 cores11 6 415639535616 ((options 6 415639535616).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x7 : row 10 cores11 6 346919538688 ((options 6 346919538688).sublistsLen 4) [6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x8 : row 10 cores11 6 208339996672 ((options 6 208339996672).sublistsLen 4) [6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x9 : row 10 cores11 6 766685745152 ((options 6 766685745152).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x10 : row 10 cores11 6 1039449722880 ((options 6 1039449722880).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x11 : row 10 cores11 6 484359016448 ((options 6 484359016448).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x12 : row 10 cores11 6 208885389312 ((options 6 208885389312).sublistsLen 4) [166,166,166,166,166] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x13 : row 10 cores11 6 484895889408 ((options 6 484895889408).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x14 : row 10 cores11 6 415639535746 ((options 6 415639535746).sublistsLen 4) [181] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x15 : row 10 cores11 6 764785857552 ((options 6 764785857552).sublistsLen 4) [169] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x16 : row 10 cores11 6 34905131040 ((options 6 34905131040).sublistsLen 4) [5,13,13,13,13,13,13,13,13,4,13,13,13,13,13,14,14,14,14,14,3,14,14,14,14,25,25,25,851539985183548,49,49,25,25,25,50,15,15,15,15,26,38,851539985179708,26,26,38,15,15,15,15,2,15,26,26,39,26,16,16,16,16,16,1,28,28,38,38,28,28,39,49,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x17 : row 10 cores11 6 593250879520 ((options 6 593250879520).sublistsLen 4) [13,14,49,25,50,38,15,39,26,1,38,38,39,49,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x18 : row 10 cores11 6 868195895328 ((options 6 868195895328).sublistsLen 4) [291672152385101,26,38,287464332366191,0] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x19 : row 10 cores11 6 174525646880 ((options 6 174525646880).sublistsLen 4) [25,15,16,28,61] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x20 : row 10 cores11 6 732871395360 ((options 6 732871395360).sublistsLen 4) [9231823620940] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x21 : row 10 cores11 6 450536146976 ((options 6 450536146976).sublistsLen 4) [4] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x22 : row 10 cores11 6 869274094624 ((options 6 869274094624).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x23 : row 10 cores11 6 106334261280 ((options 6 106334261280).sublistsLen 4) [6] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x24 : row 10 cores11 6 664680009760 ((options 6 664680009760).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x25 : row 10 cores11 6 381279277088 ((options 6 381279277088).sublistsLen 4) [5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x26 : row 10 cores11 6 242699735072 ((options 6 242699735072).sublistsLen 4) [5] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x27 : row 10 cores11 6 801045483552 ((options 6 801045483552).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x28 : row 10 cores11 6 1073809461280 ((options 6 1073809461280).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x29 : row 10 cores11 6 518718754848 ((options 6 518718754848).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x30 : row 10 cores11 6 243245127712 ((options 6 243245127712).sublistsLen 4) [5,5,5,286364165767871,285329078645696] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x31 : row 10 cores11 6 519255627808 ((options 6 519255627808).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x32 : row 10 cores11 6 664682140200 ((options 6 664682140200).sublistsLen 4) [292479006251426] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x33 : row 10 cores11 6 450271938096 ((options 6 450271938096).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x34 : row 10 cores11 6 104434373680 ((options 6 104434373680).sublistsLen 4) [850213093212988,15,27,39,846695465784943] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x35 : row 10 cores11 6 243513563184 ((options 6 243513563184).sublistsLen 4) [4,4,5,4,157] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x36 : row 10 cores11 6 519524063280 ((options 6 519524063280).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 5000000 in
-set_option maxRecDepth 8000 in
-private theorem row11x6x37 : row 10 cores11 6 242412821560 ((options 6 242412821560).sublistsLen 4) [] = true := by decide +kernel
-set_option maxHeartbeats 4000000 in
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x0 : sweep 10 cores11 0 (cats 0) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x1 : sweep 10 cores11 1 (cats 1) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x2 : sweep 10 cores11 2 (cats 2) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x3 : sweep 10 cores11 3 (cats 3) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x4 : sweep 10 cores11 4 (cats 4) [] = true := by decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x5 : sweep 10 cores11 5 (cats 5) [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [573949956688017]] = true := by decide +kernel
+
+set_option maxHeartbeats 30000000 in
+set_option maxRecDepth 10000 in
+private theorem sweep11x6 : sweep 10 cores11 6 (cats 6) [
+    [],
+    [],
+    [],
+    [6],
+    [],
+    [],
+    [],
+    [6],
+    [6],
+    [],
+    [],
+    [],
+    [166, 166, 166, 166, 166],
+    [],
+    [181],
+    [169],
+    [5, 13, 13, 13, 13, 13, 13, 13, 13, 4, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 3, 14, 14, 14, 14, 25, 25, 25, 851539985183548, 49, 49, 25, 25, 25, 50, 15, 15, 15, 15, 26, 38, 851539985179708, 26, 26, 38, 15, 15, 15, 15, 2, 15, 26, 26, 39, 26, 16, 16, 16, 16, 16, 1, 28, 28, 38, 38, 28, 28, 39, 49, 0],
+    [13, 14, 49, 25, 50, 38, 15, 39, 26, 1, 38, 38, 39, 49, 0],
+    [291672152385101, 26, 38, 287464332366191, 0],
+    [25, 15, 16, 28, 61],
+    [9231823620940],
+    [4],
+    [],
+    [6],
+    [],
+    [5],
+    [5],
+    [],
+    [],
+    [],
+    [5, 5, 5, 286364165767871, 285329078645696],
+    [],
+    [292479006251426],
+    [],
+    [850213093212988, 15, 27, 39, 846695465784943],
+    [4, 4, 5, 4, 157]] = true := by decide +kernel
+
 private theorem rows11 (k : ℕ) (hk : k ≤ 6) (m : ℕ) (hm : m ∈ cats k) :
     ∃ cs, row 10 cores11 k m ((options k m).sublistsLen (10-k)) cs = true := by
   interval_cases k
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl
-    · exact ⟨_, row11x0x0⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl
-    · exact ⟨_, row11x1x0⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl
-    · exact ⟨_, row11x2x0⟩
-    · exact ⟨_, row11x2x1⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl
-    · exact ⟨_, row11x3x0⟩
-    · exact ⟨_, row11x3x1⟩
-    · exact ⟨_, row11x3x2⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row11x4x0⟩
-    · exact ⟨_, row11x4x1⟩
-    · exact ⟨_, row11x4x2⟩
-    · exact ⟨_, row11x4x3⟩
-    · exact ⟨_, row11x4x4⟩
-    · exact ⟨_, row11x4x5⟩
-    · exact ⟨_, row11x4x6⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row11x5x0⟩
-    · exact ⟨_, row11x5x1⟩
-    · exact ⟨_, row11x5x2⟩
-    · exact ⟨_, row11x5x3⟩
-    · exact ⟨_, row11x5x4⟩
-    · exact ⟨_, row11x5x5⟩
-    · exact ⟨_, row11x5x6⟩
-    · exact ⟨_, row11x5x7⟩
-    · exact ⟨_, row11x5x8⟩
-    · exact ⟨_, row11x5x9⟩
-    · exact ⟨_, row11x5x10⟩
-    · exact ⟨_, row11x5x11⟩
-    · exact ⟨_, row11x5x12⟩
-    · exact ⟨_, row11x5x13⟩
-  · simp only [cats, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨_, row11x6x0⟩
-    · exact ⟨_, row11x6x1⟩
-    · exact ⟨_, row11x6x2⟩
-    · exact ⟨_, row11x6x3⟩
-    · exact ⟨_, row11x6x4⟩
-    · exact ⟨_, row11x6x5⟩
-    · exact ⟨_, row11x6x6⟩
-    · exact ⟨_, row11x6x7⟩
-    · exact ⟨_, row11x6x8⟩
-    · exact ⟨_, row11x6x9⟩
-    · exact ⟨_, row11x6x10⟩
-    · exact ⟨_, row11x6x11⟩
-    · exact ⟨_, row11x6x12⟩
-    · exact ⟨_, row11x6x13⟩
-    · exact ⟨_, row11x6x14⟩
-    · exact ⟨_, row11x6x15⟩
-    · exact ⟨_, row11x6x16⟩
-    · exact ⟨_, row11x6x17⟩
-    · exact ⟨_, row11x6x18⟩
-    · exact ⟨_, row11x6x19⟩
-    · exact ⟨_, row11x6x20⟩
-    · exact ⟨_, row11x6x21⟩
-    · exact ⟨_, row11x6x22⟩
-    · exact ⟨_, row11x6x23⟩
-    · exact ⟨_, row11x6x24⟩
-    · exact ⟨_, row11x6x25⟩
-    · exact ⟨_, row11x6x26⟩
-    · exact ⟨_, row11x6x27⟩
-    · exact ⟨_, row11x6x28⟩
-    · exact ⟨_, row11x6x29⟩
-    · exact ⟨_, row11x6x30⟩
-    · exact ⟨_, row11x6x31⟩
-    · exact ⟨_, row11x6x32⟩
-    · exact ⟨_, row11x6x33⟩
-    · exact ⟨_, row11x6x34⟩
-    · exact ⟨_, row11x6x35⟩
-    · exact ⟨_, row11x6x36⟩
-    · exact ⟨_, row11x6x37⟩
+  · exact swept sweep11x0 hm
+  · exact swept sweep11x1 hm
+  · exact swept sweep11x2 hm
+  · exact swept sweep11x3 hm
+  · exact swept sweep11x4 hm
+  · exact swept sweep11x5 hm
+  · exact swept sweep11x6 hm
 
 open scoped Classical
 

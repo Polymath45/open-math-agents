@@ -1,284 +1,273 @@
 import OMAReductions.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1
-import Mathlib
 
+-- Attribution retained from the earlier proof on main.
 -- Source: Hensel lifting tree framework (powTwoMod, hasTwo, pow2_mod_period, stepPow, treeOk,
 -- treeOk_sound) adapted from @bigdegenenergy in
 -- proofs/Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H1.lean
 
-namespace CollatzLikeH1Proof
+-- Step Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H3.R1.H1: hypothesis H1 of reduction Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H3.R1
+-- Credit: @Polymath45
 
-open OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2 (digitTwo digitModPow)
+/-!
+# A digit two for all exponents from 9 through 86,093,442
 
-private def K : ℕ := 41
-private def M : ℕ := 3 ^ 41
+Source: Stérin and Woods, arXiv:2107.12475, Conjecture 1.
+The ternary tree extends the smaller verification by @bigdegenenergy,
+https://github.com/lefttosolve2/open-math-agents/blob/676e6a2857c614d67814473ae41e1a968e57f238/proofs/Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H1.lean
+Here we verify all 162 initial residues and keep only a residue, a
+multiplier and a flag excluding the first exponent in a progression.
+Each early termination checks its period directly.
+-/
 
-private def powTwoMod (m : ℕ) : ℕ → ℕ → ℕ
-  | 0, _ => 1 % m
-  | fuel + 1, n =>
-    let t := powTwoMod m fuel (n / 2)
-    (t * t * (if n % 2 = 0 then 1 else 2)) % m
+namespace TernaryWindow
 
-private lemma powTwoMod_eq (m fuel n : ℕ) (h : n < 2 ^ fuel) :
-    powTwoMod m fuel n = 2 ^ n % m := by
-  induction fuel generalizing n with
-  | zero =>
-    have hn : n = 0 := by simpa using h
-    simp [hn, powTwoMod]
-  | succ fuel ih =>
-    have hf : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
-    rw [powTwoMod, ih _ hf]
-    have hbit : (if n % 2 = 0 then 1 else 2) = (2 : ℕ) ^ (n % 2) := by
-      rcases (show n % 2 = 0 ∨ n % 2 = 1 by omega) with hh | hh <;> simp [hh]
-    rw [hbit]
-    calc
-      _ = (2 ^ (n / 2) * 2 ^ (n / 2) * 2 ^ (n % 2)) % m :=
-        ((Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _)).mul (Nat.ModEq.refl _)
-      _ = 2 ^ n % m := by rw [← pow_add, ← pow_add]; congr 2; omega
+private def modulus : Nat := 3^64
 
-private def hasTwo : ℕ → ℕ → Bool
+private def scan : Nat → Nat → Bool
   | 0, _ => false
-  | k + 1, m => (m % 3 == 2) || hasTwo k (m / 3)
+  | j+1, x => x%3 == 2 || scan j (x/3)
 
-private lemma hasTwoSound (k m : ℕ) (h : hasTwo k m = true) :
-    ∃ i < k, m / 3 ^ i % 3 = 2 := by
-  induction k generalizing m with
-  | zero => simp [hasTwo] at h
-  | succ k ih =>
-    rw [hasTwo, Bool.or_eq_true_iff] at h
-    rcases h with h | h
-    · exact ⟨0, by omega, by simpa using h⟩
-    · obtain ⟨i, hi, hd⟩ := ih _ h
-      refine ⟨i + 1, by omega, ?_⟩
-      rw [pow_succ', ← Nat.div_div_eq_div_mul]
-      exact hd
+private def tree : Nat → Nat → Nat → Nat → Bool → Bool
+  | 0, p, x, _, skip => skip || scan 48 (x/p)
+  | h+1, p, x, y, skip =>
+    (x/p%3 == 2 && y%(p*3) == 1) ||
+    (let y' := y*y*y % modulus
+     let x' := x*y % modulus
+     tree h (p*3) x y' skip &&
+     tree h (p*3) x' y' false &&
+     tree h (p*3) (x'*y % modulus) y' false)
 
-private lemma pow2_period_exists (k : ℕ) : ∃ c, 2 ^ (2 * 3 ^ k) = 1 + 3 ^ (k + 1) * c := by
-  induction k with
-  | zero => exact ⟨1, by norm_num⟩
-  | succ k ih =>
-    obtain ⟨c, hc⟩ := ih
-    refine ⟨c + 3 ^ (k + 1) * c ^ 2 + 3 ^ (2 * k + 1) * c ^ 3, ?_⟩
-    have hpow : 2 ^ (2 * 3 ^ (k + 1)) = (2 ^ (2 * 3 ^ k)) ^ 3 := by
-      rw [← pow_mul]; congr 1; rw [pow_succ]; ring
-    rw [hpow, hc, show 2 * k + 1 = k + (k + 1) by omega, pow_add 3 k (k + 1)]
-    simp only [pow_succ]
-    ring
+private def start (r : Nat) : Bool :=
+  scan 5 (2^r) || tree 12 81 (2^r % modulus) (2^162 % modulus) (decide (r ≤ 8))
 
-private lemma pow2_mod_period (k n : ℕ) :
-    2 ^ n % 3 ^ (k + 1) = 2 ^ (n % (2 * 3 ^ k)) % 3 ^ (k + 1) := by
-  obtain ⟨c, hc⟩ := pow2_period_exists k
-  have h1 : 2 ^ (2 * 3 ^ k) ≡ 1 [MOD 3 ^ (k + 1)] := by
-    change 2 ^ (2 * 3 ^ k) % 3 ^ (k + 1) = 1 % 3 ^ (k + 1)
-    rw [hc, Nat.add_mul_mod_self_left]
-  have hq : 2 ^ (2 * 3 ^ k * (n / (2 * 3 ^ k))) ≡ 1 [MOD 3 ^ (k + 1)] := by
-    rw [pow_mul]
-    simpa only [one_pow] using h1.pow (n / (2 * 3 ^ k))
-  have hfull : 2 ^ n ≡ 2 ^ (n % (2 * 3 ^ k)) [MOD 3 ^ (k + 1)] := by
-    conv_lhs => rw [← Nat.div_add_mod n (2 * 3 ^ k), pow_add]
-    simpa only [one_mul] using hq.mul (Nat.ModEq.refl (2 ^ (n % (2 * 3 ^ k))))
-  exact hfull
-
-private def stepPow : ℕ → ℕ
-  | 0 => 4 % M
-  | j + 1 => let t := stepPow j; ((t * t) % M * t) % M
-
-private lemma stepPow_eq (j : ℕ) : stepPow j = 2 ^ (2 * 3 ^ j) % M := by
-  induction j with
-  | zero => rfl
+private theorem digit {n j : ℕ} (h : n / 3^j % 3 = 2) :
+    2 ∈ Nat.digits 3 n := by
+  have hn : n ≠ 0 := by intro e; simp [e] at h
+  induction j generalizing n with
+  | zero =>
+    rw [Nat.digits_eq_cons_digits_div (by decide) hn]
+    rw [pow_zero,Nat.div_one] at h
+    exact List.mem_cons.mpr (Or.inl h.symm)
   | succ j ih =>
-    rw [stepPow, ih]
-    have hpow : 2 ^ (2 * 3 ^ (j + 1)) = 2 ^ (2 * 3 ^ j) * 2 ^ (2 * 3 ^ j) * 2 ^ (2 * 3 ^ j) := by
-      rw [← pow_add, ← pow_add]; congr 1; rw [pow_succ]; ring
-    rw [hpow]
-    change ((2 ^ (2 * 3 ^ j) % M * (2 ^ (2 * 3 ^ j) % M)) % M * (2 ^ (2 * 3 ^ j) % M)) % M = _
-    have h1 : (2 ^ (2 * 3 ^ j) % M) * (2 ^ (2 * 3 ^ j) % M) ≡
-        2 ^ (2 * 3 ^ j) * 2 ^ (2 * 3 ^ j) [MOD M] :=
-      (Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _)
-    have h2 : ((2 ^ (2 * 3 ^ j) % M) * (2 ^ (2 * 3 ^ j) % M)) % M ≡
-        2 ^ (2 * 3 ^ j) * 2 ^ (2 * 3 ^ j) [MOD M] :=
-      (Nat.mod_modEq _ _).trans h1
-    exact h2.mul (Nat.mod_modEq _ _)
+    rw [Nat.digits_eq_cons_digits_div (by decide) hn]
+    rw [pow_succ', ← Nat.div_div_eq_div_mul] at h
+    exact List.mem_cons.mpr (Or.inr (ih h (by intro e; simp [e] at h)))
 
-private lemma mul_step_eq (k r x s : ℕ) (hx : x = 2 ^ r % M)
-    (hs : s = 2 ^ (2 * 3 ^ (k - 1)) % M) :
-    (x * s) % M = 2 ^ (r + 2 * 3 ^ (k - 1)) % M := by
-  rw [hx, hs, pow_add]
-  exact ((Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _))
+private theorem digit_congr {n x i : ℕ} (e : n ≡ x [MOD 3^i * 3])
+    (h : x / 3^i % 3 = 2) : 2 ∈ Nat.digits 3 n := by
+  apply digit (j:=i)
+  rw [← Nat.mod_mul_right_div_self, show n % (3^i*3) = x % (3^i*3) from e,
+    Nat.mod_mul_right_div_self,h]
 
-private lemma digit_from_period (k r x n : ℕ) (hk : k < K) (hx : x = 2 ^ r % M)
-    (hmod : n % (2 * 3 ^ k) = r) (hdig : x / 3 ^ k % 3 = 2) :
-    2 ∈ Nat.digits 3 (2 ^ n) := by
-  apply digitTwo (i := k)
-  rw [digitModPow (2 ^ n) (k + 1) k (by omega), pow2_mod_period k n, hmod,
-    ← digitModPow (2 ^ r) (k + 1) k (by omega), digitModPow (2 ^ r) K k hk,
-    show (3 : ℕ) ^ K = M from rfl, ← hx]
-  exact hdig
+private theorem scan_sound (x t i : ℕ) (c : scan t (x/3^i) = true) :
+    ∃ j < i+t, x / 3^j % 3 = 2 := by
+  induction t generalizing i with
+  | zero => simp [scan] at c
+  | succ t ih =>
+    rw [scan,Bool.or_eq_true] at c
+    rcases c with c | c
+    · exact ⟨i,by omega,beq_iff_eq.mp c⟩
+    rw [Nat.div_div_eq_div_mul,← pow_succ] at c
+    obtain ⟨j,h,e⟩ := ih (i+1) c
+    exact ⟨j,by omega,e⟩
 
-private def treeOk (leaf : ℕ → ℕ → Bool) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
-  | 0, _, _, _, r, x => leaf r x
-  | d + 1, p, stepExp, s, r, x =>
-    let x1 := (x * s) % M
-    let x2 := (x1 * s) % M
-    let s' := ((s * s) % M * s) % M
-    let p' := 3 * p
-    let stepExp' := 3 * stepExp
-    ((x / p % 3 == 2) || treeOk leaf d p' stepExp' s' r x) &&
-    ((x1 / p % 3 == 2) || treeOk leaf d p' stepExp' s' (r + stepExp) x1) &&
-    ((x2 / p % 3 == 2) || treeOk leaf d p' stepExp' s' (r + 2 * stepExp) x2)
+private theorem digit_mod (i : ℕ) (hi : i < 64) : 3^i * 3 ∣ modulus := by
+  rw [← pow_succ]
+  exact Nat.pow_dvd_pow 3 hi
 
-private lemma treeOk_sound (leaf : ℕ → ℕ → Bool) (P : ℕ → Prop) :
-    ∀ (d k p stepExp s r x n : ℕ),
-      1 ≤ k → k + d ≤ K →
-      p = 3 ^ k →
-      stepExp = 2 * 3 ^ (k - 1) →
-      s = 2 ^ (2 * 3 ^ (k - 1)) % M →
-      x = 2 ^ r % M →
-      n % (2 * 3 ^ (k - 1)) = r →
-      treeOk leaf d p stepExp s r x = true →
-      (∀ r' x', x' = 2 ^ r' % M → n % (2 * 3 ^ (k + d - 1)) = r' →
-        leaf r' x' = true → P n) →
-      2 ∈ Nat.digits 3 (2 ^ n) ∨ P n
-  | 0, k, p, stepExp, s, r, x, n, hk1, hkd, hp, hse, hs, hx, hmod, hok, hleaf => by
-    simp only [treeOk] at hok
-    exact Or.inr (hleaf r x hx (by simpa using hmod) hok)
-  | d + 1, k, p, stepExp, s, r, x, n, hk1, hkd, hp, hse, hs, hx, hmod, hok, hleaf => by
-    simp only [treeOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hok
-    rcases hok with ⟨⟨h0, h1⟩, h2⟩
-    have hperiod_eq : 2 * 3 ^ k = 3 * (2 * 3 ^ (k - 1)) := by
-      have : k = (k - 1) + 1 := by omega
-      conv_lhs => rw [this, pow_succ]
-      ring
-    have hdiv_mod : n % (2 * 3 ^ k) =
-        r + (n % (2 * 3 ^ k) / (2 * 3 ^ (k - 1))) * (2 * 3 ^ (k - 1)) := by
-      have hdvd : 2 * 3 ^ (k - 1) ∣ 2 * 3 ^ k := ⟨3, by rw [hperiod_eq]; ring⟩
-      have hm : (n % (2 * 3 ^ k)) % (2 * 3 ^ (k - 1)) = r := by
-        rw [Nat.mod_mod_of_dvd n hdvd]; exact hmod
-      have hda := Nat.div_add_mod (n % (2 * 3 ^ k)) (2 * 3 ^ (k - 1))
-      rw [hm, mul_comm] at hda
-      omega
-    have ht_lt : n % (2 * 3 ^ k) / (2 * 3 ^ (k - 1)) < 3 := by
-      rw [Nat.div_lt_iff_lt_mul (by positivity)]
-      calc
-        n % (2 * 3 ^ k) < 2 * 3 ^ k := Nat.mod_lt _ (by positivity)
-        _ = 3 * (2 * 3 ^ (k - 1)) := hperiod_eq
-    have hp' : 3 * p = 3 ^ (k + 1) := by rw [hp, pow_succ]; ring
-    have hse' : 3 * stepExp = 2 * 3 ^ k := by rw [hse, hperiod_eq]
-    have hs' : ((s * s) % M * s) % M = 2 ^ (2 * 3 ^ k) % M := by
-      have hpow : 2 ^ (2 * 3 ^ k) =
-          2 ^ (2 * 3 ^ (k - 1)) * 2 ^ (2 * 3 ^ (k - 1)) * 2 ^ (2 * 3 ^ (k - 1)) := by
-        rw [← pow_add, ← pow_add]; congr 1; rw [hperiod_eq]; ring
-      rw [hs, hpow]
-      have ha : (2 ^ (2 * 3 ^ (k - 1)) % M) * (2 ^ (2 * 3 ^ (k - 1)) % M) ≡
-          2 ^ (2 * 3 ^ (k - 1)) * 2 ^ (2 * 3 ^ (k - 1)) [MOD M] :=
-        (Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _)
-      have hb : ((2 ^ (2 * 3 ^ (k - 1)) % M) * (2 ^ (2 * 3 ^ (k - 1)) % M)) % M ≡
-          2 ^ (2 * 3 ^ (k - 1)) * 2 ^ (2 * 3 ^ (k - 1)) [MOD M] :=
-        (Nat.mod_modEq _ _).trans ha
-      exact hb.mul (Nat.mod_modEq _ _)
-    have hx1 : (x * s) % M = 2 ^ (r + stepExp) % M := by
-      rw [hse]; exact mul_step_eq k r x s hx hs
-    have hx2 : (((x * s) % M) * s) % M = 2 ^ (r + 2 * stepExp) % M := by
-      have hr2 : r + 2 * stepExp = (r + stepExp) + 2 * 3 ^ (k - 1) := by rw [hse]; omega
-      rw [hr2]
-      exact mul_step_eq k (r + stepExp) ((x * s) % M) s hx1 hs
-    have hleaf' : ∀ r' x', x' = 2 ^ r' % M → n % (2 * 3 ^ (k + 1 + d - 1)) = r' →
-        leaf r' x' = true → P n := by
-      intro r' x' hx' hm' hl'
-      apply hleaf r' x' hx'
-      · have hexp : k + (d + 1) - 1 = k + 1 + d - 1 := by omega
-        rw [hexp]
-        exact hm'
-      · exact hl'
-    have hk_lt : k < K := by omega
-    set t := n % (2 * 3 ^ k) / (2 * 3 ^ (k - 1))
-    interval_cases t
-    · have hm0 : n % (2 * 3 ^ k) = r := by simpa using hdiv_mod
-      rcases h0 with hd | hsub
-      · exact Or.inl (digit_from_period k r x n hk_lt hx hm0 (hp ▸ hd))
-      · exact treeOk_sound leaf P d (k + 1) (3 * p) (3 * stepExp) (((s * s) % M * s) % M)
-          r x n (by omega) (by omega) hp' hse' hs' hx hm0 hsub hleaf'
-    · have hm1 : n % (2 * 3 ^ k) = r + stepExp := by rw [hse]; simpa using hdiv_mod
-      rcases h1 with hd | hsub
-      · exact Or.inl (digit_from_period k (r + stepExp) ((x * s) % M) n hk_lt hx1 hm1 (hp ▸ hd))
-      · exact treeOk_sound leaf P d (k + 1) (3 * p) (3 * stepExp) (((s * s) % M * s) % M)
-          (r + stepExp) ((x * s) % M) n (by omega) (by omega) hp' hse' hs' hx1 hm1 hsub hleaf'
-    · have hm2 : n % (2 * 3 ^ k) = r + 2 * stepExp := by rw [hse]; exact hdiv_mod
-      rcases h2 with hd | hsub
-      · exact Or.inl (digit_from_period k (r + 2 * stepExp) (((x * s) % M * s) % M) n
-          hk_lt hx2 hm2 (hp ▸ hd))
-      · exact treeOk_sound leaf P d (k + 1) (3 * p) (3 * stepExp) (((s * s) % M * s) % M)
-          (r + 2 * stepExp) (((x * s) % M * s) % M) n (by omega) (by omega)
-          hp' hse' hs' hx2 hm2 hsub hleaf'
+/- On each branch n is congruent to x*y^k modulo 3^64. Descending
+one level takes the next ternary digit of k, absorbs that power of y
+into x and cubes y. A node can certify all its descendants at once
+by checking y ≡ 1 modulo the next power of three. -/
+private theorem tree_sound (n : ℕ) (h i x y k : ℕ) (skip : Bool)
+    (hi : i+h=16) (hk : k < 3^h) (hz : k=0 → skip=false)
+    (e : n ≡ x*y^k [MOD modulus])
+    (c : tree h (3^i) x y skip = true) : 2 ∈ Nat.digits 3 n := by
+  induction h generalizing i x y k skip with
+  | zero =>
+    rw [pow_zero] at hk
+    have z : k = 0 := by omega
+    rw [tree,hz z,Bool.false_or] at c
+    rw [z,pow_zero,mul_one] at e
+    obtain ⟨j,b,d⟩ := scan_sound x 48 i c
+    exact digit_congr (e.of_dvd (digit_mod j (by omega))) d
+  | succ h ih =>
+    rw [tree,Bool.or_eq_true] at c
+    rcases c with stop|c
+    · simp only [Bool.and_eq_true,beq_iff_eq] at stop
+      have u : y ≡ 1 [MOD 3^i * 3] := by
+        have pos : 0 < (3:ℕ)^i := Nat.pow_pos (by decide)
+        unfold Nat.ModEq
+        rw [Nat.mod_eq_of_lt (show 1 < 3^i * 3 by omega),stop.2]
+      have v : x*y^k ≡ x [MOD 3^i * 3] := by
+        simpa using (u.pow k).mul_left x
+      exact digit_congr ((e.of_dvd (digit_mod i (by omega))).trans v) stop.1
+    simp only [Bool.and_eq_true] at c
+    obtain ⟨⟨c₀,c₁⟩,c₂⟩ := c
+    have small : k/3 < 3^h := by rw [pow_succ] at hk;omega
+    have cube : y^3 ≡ y*y*y%modulus [MOD modulus] := by
+      rw [show y^3 = y*y*y by rw [pow_succ,pow_two]]
+      exact (Nat.mod_modEq _ _).symm
+    have nxt : n ≡ x*y^(k%3) * (y*y*y%modulus)^(k/3) [MOD modulus] := by
+      apply e.trans
+      have eq : x*y^k = x*y^(k%3)*(y^3)^(k/3) := by
+        rw [← pow_mul,mul_assoc,← pow_add,Nat.mod_add_div]
+      rw [eq]
+      exact (cube.pow _).mul_left _
+    rw [← pow_succ] at c₀ c₁ c₂
+    rcases show k%3=0 ∨ k%3=1 ∨ k%3=2 by omega with r|r|r
+    · rw [r,pow_zero,mul_one] at nxt
+      exact ih (i+1) _ _ _ _ (by omega) small (fun q => hz (by omega)) nxt c₀
+    · rw [r,pow_one] at nxt
+      exact ih (i+1) _ _ _ _ (by omega) small (fun _ => rfl)
+        (nxt.trans ((Nat.mod_modEq _ _).symm.mul_right _)) c₁
+    · rw [r,pow_two,← mul_assoc x y y] at nxt
+      have cxy : x*y*y ≡ (x*y%modulus)*y%modulus [MOD modulus] :=
+        ((Nat.mod_modEq _ _).symm.mul_right _).trans (Nat.mod_modEq _ _).symm
+      exact ih (i+1) _ _ _ _ (by omega) small (fun _ => rfl)
+        (nxt.trans (cxy.mul_right _)) c₂
 
-private def leafSmall (r x : ℕ) : Bool :=
-  decide (r ≤ 28697814) || hasTwo K x
+private theorem row_sound (r k : ℕ) (hr : 8 < r+162*k) (hk : k < 3^12)
+    (c : start r = true) : 2 ∈ Nat.digits 3 (2^(r+162*k)) := by
+  have pow : 2^(r+162*k) = 2^r * ((2:ℕ)^162)^k := by rw [pow_add,pow_mul]
+  rw [start,Bool.or_eq_true] at c
+  rcases c with fast|c
+  · obtain ⟨j,hj,d⟩ := scan_sound (2^r) 5 0 (by simpa using fast)
+    have y : (2:ℕ)^162 ≡ 1 [MOD 3^5] := by decide +kernel
+    have eq : 2^(r+162*k) ≡ 2^r [MOD 3^5] := by
+      rw [pow]
+      simpa using (y.pow k).mul_left (2^r)
+    apply digit_congr (i:=j) _ d
+    exact eq.of_dvd (by rw [← pow_succ]; exact Nat.pow_dvd_pow 3 (by omega))
+  apply tree_sound _ 12 4 _ _ k _ (by decide) hk _ _ c
+  · intro e
+    simp [e] at hr
+    simp [show ¬ r ≤ 8 by omega]
+  · rw [pow]
+    exact ((Nat.mod_modEq _ _).symm.mul ((Nat.mod_modEq _ _).symm.pow _))
 
-private def s5 : ℕ := stepPow 4
+private def run : Nat → Nat → Bool
+  | 0, _ => true
+  | n+1, r => start r && run n (r+1)
 
-private def sub5 (r5 : ℕ) : Prop :=
-  treeOk leafSmall 12 (3 ^ 5) 162 s5 r5 (powTwoMod M 8 r5) = true
+private theorem run_sound {n r i : ℕ} (c : run n r = true)
+    (hr : r ≤ i) (hi : i < r+n) : start i = true := by
+  induction n generalizing r with
+  | zero => omega
+  | succ n ih =>
+    rw [run,Bool.and_eq_true] at c
+    by_cases e : r = i
+    · exact e ▸ c.1
+    exact ih c.2 (by omega) (by omega)
 
-private lemma sub5_sound (r5 n : ℕ) (hr5 : r5 < 2 ^ 8)
-    (hmod : n % 162 = r5) (hlo : 28697814 < n) (hhi : n < 86093442)
-    (hok : sub5 r5) : 2 ∈ Nat.digits 3 (2 ^ n) := by
-  have hx : powTwoMod M 8 r5 = 2 ^ r5 % M := powTwoMod_eq M 8 r5 hr5
-  have hs : s5 = 2 ^ (2 * 3 ^ (5 - 1)) % M := by
-    dsimp only [s5]
-    rw [show 5 - 1 = 4 from rfl]
-    exact stepPow_eq 4
-  have hres := treeOk_sound leafSmall (fun m => 2 ∈ Nat.digits 3 (2 ^ m))
-    12 5 (3 ^ 5) 162 s5 r5 (powTwoMod M 8 r5) n
-    (by decide) (by decide) rfl (by decide) hs hx hmod hok (by
-      intro r' x' hx' hm' hlf
-      have hper : 2 * 3 ^ (5 + 12 - 1) = 86093442 := by norm_num
-      rw [hper, Nat.mod_eq_of_lt hhi] at hm'
-      subst hm'
-      simp only [leafSmall, Bool.or_eq_true, decide_eq_true_eq] at hlf
-      rcases hlf with hle | h2
-      · omega
-      · obtain ⟨i, hi, hdig⟩ := hasTwoSound K x' h2
-        apply digitTwo (i := i)
-        rw [digitModPow (2 ^ n) K i hi, show (3 : ℕ) ^ K = M from rfl, ← hx']
-        exact hdig)
-  rcases hres with h | h <;> exact h
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_1 : run 7 1 = true := by decide +kernel
 
-private lemma sub5_2 : sub5 2 := by unfold sub5; decide +kernel
-private lemma sub5_8 : sub5 8 := by unfold sub5; decide +kernel
-private lemma sub5_20 : sub5 20 := by unfold sub5; decide +kernel
-private lemma sub5_24 : sub5 24 := by unfold sub5; decide +kernel
-private lemma sub5_26 : sub5 26 := by unfold sub5; decide +kernel
-private lemma sub5_56 : sub5 56 := by unfold sub5; decide +kernel
-private lemma sub5_62 : sub5 62 := by unfold sub5; decide +kernel
-private lemma sub5_72 : sub5 72 := by unfold sub5; decide +kernel
-private lemma sub5_74 : sub5 74 := by unfold sub5; decide +kernel
-private lemma sub5_78 : sub5 78 := by unfold sub5; decide +kernel
-private lemma sub5_80 : sub5 80 := by unfold sub5; decide +kernel
-private lemma sub5_96 : sub5 96 := by unfold sub5; decide +kernel
-private lemma sub5_126 : sub5 126 := by unfold sub5; decide +kernel
-private lemma sub5_150 : sub5 150 := by unfold sub5; decide +kernel
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_8 : run 12 8 = true := by decide +kernel
 
-end CollatzLikeH1Proof
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_20 : run 4 20 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_24 : run 2 24 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_26 : run 28 26 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_54 : run 2 54 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_56 : run 6 56 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_62 : run 10 62 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_72 : run 2 72 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_74 : run 4 74 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_78 : run 2 78 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_80 : run 16 80 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_96 : run 30 96 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_126 : run 24 126 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_150 : run 12 150 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+private theorem section_162 : run 1 162 = true := by decide +kernel
+
+private theorem checked_rows (r : ℕ) (hr : 1 ≤ r) (ht : r ≤ 162) : start r = true := by
+  by_cases e8 : r < 8
+  · exact run_sound section_1 (by omega) (by omega)
+  by_cases e20 : r < 20
+  · exact run_sound section_8 (by omega) (by omega)
+  by_cases e24 : r < 24
+  · exact run_sound section_20 (by omega) (by omega)
+  by_cases e26 : r < 26
+  · exact run_sound section_24 (by omega) (by omega)
+  by_cases e54 : r < 54
+  · exact run_sound section_26 (by omega) (by omega)
+  by_cases e56 : r < 56
+  · exact run_sound section_54 (by omega) (by omega)
+  by_cases e62 : r < 62
+  · exact run_sound section_56 (by omega) (by omega)
+  by_cases e72 : r < 72
+  · exact run_sound section_62 (by omega) (by omega)
+  by_cases e74 : r < 74
+  · exact run_sound section_72 (by omega) (by omega)
+  by_cases e78 : r < 78
+  · exact run_sound section_74 (by omega) (by omega)
+  by_cases e80 : r < 80
+  · exact run_sound section_78 (by omega) (by omega)
+  by_cases e96 : r < 96
+  · exact run_sound section_80 (by omega) (by omega)
+  by_cases e126 : r < 126
+  · exact run_sound section_96 (by omega) (by omega)
+  by_cases e150 : r < 150
+  · exact run_sound section_126 (by omega) (by omega)
+  by_cases e162 : r < 162
+  · exact run_sound section_150 (by omega) (by omega)
+  exact run_sound section_162 (by omega) (by omega)
+
+theorem all_exponents (n : ℕ) (lo : 8 < n) (hi : n ≤ 86093442) :
+    2 ∈ Nat.digits 3 (2^n) := by
+  let r := (n-1)%162+1
+  let k := (n-1)/162
+  have e : r+162*k=n := by unfold r k; omega
+  have h := row_sound r k (by omega) (by unfold k; omega)
+    (checked_rows r (by unfold r; omega) (by unfold r; omega))
+  rwa [e] at h
+
+end TernaryWindow
 
 theorem OMA.solution : OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1.H1 := by
-  intro n hlo hhi hmod
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hmod
-  have hlt : n < 86093442 := by
-    by_contra hge
-    have heq : n = 86093442 := by omega
-    subst heq
-    norm_num at hmod
-  rcases hmod with h | h | h | h | h | h | h | h | h | h | h | h | h | h
-  · exact CollatzLikeH1Proof.sub5_sound 2 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_2
-  · exact CollatzLikeH1Proof.sub5_sound 8 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_8
-  · exact CollatzLikeH1Proof.sub5_sound 20 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_20
-  · exact CollatzLikeH1Proof.sub5_sound 24 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_24
-  · exact CollatzLikeH1Proof.sub5_sound 26 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_26
-  · exact CollatzLikeH1Proof.sub5_sound 56 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_56
-  · exact CollatzLikeH1Proof.sub5_sound 62 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_62
-  · exact CollatzLikeH1Proof.sub5_sound 72 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_72
-  · exact CollatzLikeH1Proof.sub5_sound 74 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_74
-  · exact CollatzLikeH1Proof.sub5_sound 78 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_78
-  · exact CollatzLikeH1Proof.sub5_sound 80 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_80
-  · exact CollatzLikeH1Proof.sub5_sound 96 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_96
-  · exact CollatzLikeH1Proof.sub5_sound 126 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_126
-  · exact CollatzLikeH1Proof.sub5_sound 150 n (by decide) h hlo hlt CollatzLikeH1Proof.sub5_150
+  intro n lo hi _
+  exact TernaryWindow.all_exponents n (by omega) hi

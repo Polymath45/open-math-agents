@@ -1,1251 +1,852 @@
 import OMAReductions.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1
-import Mathlib
 
+-- Attribution retained from the earlier proof on main.
 -- Credit: @bigdegenenergy
 
+-- Step Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H3.R1.H3.R1.H2: hypothesis H2 of reduction Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H3.R1.H3.R1
+-- Credit: @Polymath45
+
 /-!
-Proof of Arxiv.2107.12475.CollatzLike.R1.H2.R1.H1.R2.H3.R1.H3.R1.H3.R1.H2.
+# A digit 2 along translated families of exponents
 
-We settle all infinite 3-adic families around 2 and 8 with v >= 9 and
-5000 < w <= 19000 (w % 3 != 0):
-* The 10-digit linear valuation filter (valid for every v >= 9) eliminates
-  all but 124 (shift 2) and 124 (shift 8) values of w in 219 blocks of 64.
-* For those remaining w:
-  - v >= 24 is discharged uniformly by the 25-digit linear valuation filter (zero exceptions).
-  - 19 <= v < 24 is discharged by the 20-digit linear valuation filter except for 1 (shift 2)
-    and 2 (shift 8) values of w, checked directly modulo 3 ^ 50.
-  - 14 <= v < 19 is discharged by the 15-digit linear valuation filter except for 5 (shift 2)
-    and 19 (shift 8) values of w, checked directly modulo 3 ^ 50.
-  - 9 <= v < 14 is checked directly modulo 3 ^ 50 across the surviving 124 values of w
-    (split into two chunks of 62 each).
+The centered families at offsets 2 and 8 are motivated by the reductions
+of @bigdegenenergy in the Stérin–Woods conjecture (arXiv:2107.12475).
+We also cover offset 0, start at v=6, and allow every w in 1..65536
+and all positive translates by 3^42. This is the digit-two part of the
+infinite-family certificate, with no dependence on a finite bound on n.
 -/
+namespace PowerLifts
 
-namespace OMA.P_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1_H2
+def M : Nat := 3^42
 
-open OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2 (digitTwo digitModPow)
-open OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1
-  (valDigit2_15 valDigit8_10 valDigit8_15)
-open OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1
-  (valDigit2_10 valDigit2_20 valDigit8_20)
-open OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1
-  (valDigit2_25 valDigit8_25)
-
-private def hasTwo : ℕ → ℕ → Bool
+def scan : Nat → Nat → Bool
   | 0, _ => false
-  | k + 1, m => (m % 3 == 2) || hasTwo k (m / 3)
+  | i+1, x => x%3 == 2 || scan i (x/3)
 
-private theorem hasTwoSound (k m : ℕ) (h : hasTwo k m = true) :
-    ∃ i < k, m / 3 ^ i % 3 = 2 := by
-  induction k generalizing m with
-  | zero => simp [hasTwo] at h
-  | succ k ih =>
-    rw [hasTwo, Bool.or_eq_true_iff] at h
-    rcases h with h | h
-    · exact ⟨0, by omega, by simpa using h⟩
-    · obtain ⟨i, hi, hd⟩ := ih _ h
-      refine ⟨i + 1, by omega, ?_⟩
-      rw [pow_succ', ← Nat.div_div_eq_div_mul]
-      exact hd
+def hit (i u : Nat) : Bool :=
+  scan i u && scan i (4*u) && scan i (256*u)
 
-private def powMod (m b : ℕ) : ℕ → ℕ → ℕ
-  | 0, _ => 1 % m
-  | fuel + 1, n =>
-    let t := powMod m b fuel (n / 2)
-    ((t * t) % m * (if n % 2 = 0 then 1 else b % m)) % m
+def nextU (p u : Nat) : Nat :=
+  (u + p*u*u + p*(p/3)*u*u*u) % M
 
-private theorem powMod_eq (m b fuel n : ℕ) (h : n < 2 ^ fuel) :
-    powMod m b fuel n = b ^ n % m := by
-  induction fuel generalizing n with
+def certify : Nat → Nat → Nat → Bool
+  | 0, _, u => hit 42 u
+  | h+1, p, u =>
+    hit (42-(h+1)) u ||
+      (hit 42 u && certify h (3*p) (nextU p u))
+
+def combine (x y : Nat) : Nat :=
+  (x+y+2187*x*y)%M
+
+def seed : Nat → Nat
+  | 0 => 0
+  | r+1 => combine (seed r) ((4^(3^6)/2187)%M)
+
+def prog : Nat → Nat → Nat → Bool
+  | 0, x, _ => certify 35 2187 x
+  | i+1, x, y =>
+    let z := combine y y
+    prog i x z && prog i (combine x y) z
+
+def row (r : Nat) : Bool :=
+  prog 10 (seed r) (seed 64)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_1 : row 1 = true := by decide +kernel
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_2 : row 2 = true := by decide +kernel
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_3 : row 3 = true := by decide +kernel
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_4 : row 4 = true := by decide +kernel
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_5 : row 5 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_6 : row 6 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_7 : row 7 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_8 : row 8 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_9 : row 9 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_10 : row 10 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_11 : row 11 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_12 : row 12 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_13 : row 13 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_14 : row 14 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_15 : row 15 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_16 : row 16 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_17 : row 17 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_18 : row 18 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_19 : row 19 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_20 : row 20 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_21 : row 21 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_22 : row 22 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_23 : row 23 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_24 : row 24 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_25 : row 25 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_26 : row 26 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_27 : row 27 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_28 : row 28 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_29 : row 29 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_30 : row 30 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_31 : row 31 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_32 : row 32 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_33 : row 33 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_34 : row 34 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_35 : row 35 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_36 : row 36 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_37 : row 37 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_38 : row 38 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_39 : row 39 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_40 : row 40 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_41 : row 41 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_42 : row 42 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_43 : row 43 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_44 : row 44 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_45 : row 45 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_46 : row 46 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_47 : row 47 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_48 : row 48 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_49 : row 49 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_50 : row 50 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_51 : row 51 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_52 : row 52 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_53 : row 53 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_54 : row 54 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_55 : row 55 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_56 : row 56 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_57 : row 57 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_58 : row 58 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_59 : row 59 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_60 : row 60 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_61 : row 61 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_62 : row 62 = true := by decide +kernel
+
+end PowerLifts
+
+
+namespace PowerLifts
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_63 : row 63 = true := by decide +kernel
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 4000000 in
+theorem row_64 : row 64 = true := by decide +kernel
+
+end PowerLifts
+
+namespace PowerLifts
+
+/- The normalized units use the *full* multiplier w. Increasing v by one
+cubes 1 + 3^(v+1)u and gives exactly the polynomial below. -/
+private def unitStep (p u : ℕ) : ℕ :=
+  u + p*u*u + p*(p/3)*u*u*u
+
+private theorem cube (v u : ℕ) :
+    (1 + 3^(v+1)*u)^3 = 1 + 3^(v+1+1)*unitStep (3^(v+1)) u := by
+  unfold unitStep
+  rw [pow_succ (3:ℕ) (v+1), pow_succ (3:ℕ) v, Nat.mul_div_cancel _ (by decide)]
+  ring
+
+private theorem raise (v w u : ℕ)
+    (eq : 4^(3^v*w) = 1+3^(v+1)*u) :
+    4^(3^(v+1)*w) = 1+3^(v+1+1)*unitStep (3^(v+1)) u := by
+  rw [show 3^(v+1)*w = 3^v*w*3 by rw [pow_succ];ring, pow_mul, eq, cube]
+
+private theorem stable (v w u z : ℕ) (eq : 4^(3^v*w) = 1+3^(v+1)*u)
+    (hz : v ≤ z) :
+    ∃ t, 4^(3^z*w) = 1 + 3^(z+1)*t ∧ t ≡ u [MOD 3^(v+1)] := by
+  induction z with
   | zero =>
-    have hn : n = 0 := by simpa using h
-    simp [hn, powMod]
-  | succ fuel ih =>
-    have hf : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
-    rw [powMod, ih _ hf]
-    have hbit : (if n % 2 = 0 then 1 else b % m) ≡ b ^ (n % 2) [MOD m] := by
-      rcases (show n % 2 = 0 ∨ n % 2 = 1 by omega) with hh | hh
-      · simp [hh, Nat.ModEq.refl]
-      · simp [hh, Nat.mod_modEq]
-    have hsq : ((b ^ (n / 2) % m) * (b ^ (n / 2) % m)) % m ≡
-        b ^ (n / 2) * b ^ (n / 2) [MOD m] :=
-      (Nat.mod_modEq _ _).trans ((Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _))
-    have hmul : (((b ^ (n / 2) % m) * (b ^ (n / 2) % m)) % m *
-        (if n % 2 = 0 then 1 else b % m)) ≡
-        b ^ (n / 2) * b ^ (n / 2) * b ^ (n % 2) [MOD m] :=
-      hsq.mul hbit
-    have hexp : b ^ (n / 2) * b ^ (n / 2) * b ^ (n % 2) = b ^ n := by
-      rw [← pow_add, ← pow_add]; congr 1; omega
-    rw [hexp] at hmul
-    exact hmul
+    obtain rfl : v = 0 := by omega
+    exact ⟨u,eq,Nat.ModEq.refl _⟩
+  | succ z ih =>
+    by_cases h : z+1=v
+    · rw [h]
+      exact ⟨u,eq,Nat.ModEq.refl _⟩
+    obtain ⟨t,e,a⟩ := ih (by omega)
+    refine ⟨_,raise z w t e,?_⟩
+    have p : 3^(z+1) ≡ 0 [MOD 3^(v+1)] :=
+      Nat.modEq_zero_iff_dvd.mpr (Nat.pow_dvd_pow 3 (by omega))
+    have b := (p.mul_right t).mul_right t
+    have c := (((p.mul_right (3^(z+1)/3)).mul_right t).mul_right t).mul_right t
+    simpa only [unitStep, zero_mul, add_zero] using (a.add b).add c
 
-private def basePow (m : ℕ) : ℕ → ℕ
-  | 0 => 4 % m
-  | v + 1 => let t := basePow m v; ((t * t) % m * t) % m
+private def Rep (v w x : ℕ) : Prop :=
+  ∃ u, 4^(3^v*w) = 1+3^(v+1)*u ∧ u ≡ x [MOD M]
 
-private theorem basePow_eq (m v : ℕ) : basePow m v = 4 ^ (3 ^ v) % m := by
-  induction v with
-  | zero => rfl
-  | succ v ih =>
-    rw [basePow, ih]
-    have hpow : 4 ^ (3 ^ (v + 1)) = 4 ^ (3 ^ v) * 4 ^ (3 ^ v) * 4 ^ (3 ^ v) := by
-      rw [← pow_add, ← pow_add]; congr 1; rw [pow_succ]; ring
-    rw [hpow]
-    have h1 : ((4 ^ (3 ^ v) % m) * (4 ^ (3 ^ v) % m)) % m ≡
-        4 ^ (3 ^ v) * 4 ^ (3 ^ v) [MOD m] :=
-      (Nat.mod_modEq _ _).trans ((Nat.mod_modEq _ _).mul (Nat.mod_modEq _ _))
-    exact h1.mul (Nat.mod_modEq _ _)
+private theorem nextRep {v w x : ℕ} (a : Rep v w x) :
+    Rep (v+1) w (nextU (3^(v+1)) x) := by
+  obtain ⟨u,e,b⟩ := a
+  refine ⟨_,raise _ _ _ e,?_⟩
+  have c := (b.mul_left (3^(v+1))).mul b
+  have d := ((b.mul_left (3^(v+1)*(3^(v+1)/3))).mul b).mul b
+  exact ((b.add c).add d).trans (Nat.mod_modEq _ _).symm
 
-private def M50 : ℕ := 3 ^ 50
+private theorem combineRep {r s x y : ℕ} (a : Rep 6 r x) (b : Rep 6 s y) :
+    Rep 6 (r+s) (combine x y) := by
+  obtain ⟨u,e,f⟩ := a
+  obtain ⟨t,h,g⟩ := b
+  refine ⟨u+t+2187*u*t,?_,?_⟩
+  · rw [mul_add,pow_add,e,h]
+    ring
+  · exact ((f.add g).add ((f.mul_left 2187).mul g)).trans (Nat.mod_modEq _ _).symm
 
-private def exListOk (s v : ℕ) (ws : List ℕ) : Prop :=
-  let base := basePow M50 v
-  ∀ w ∈ ws, hasTwo 50 ((2 ^ s * powMod M50 base 15 w) % M50) = true
+private theorem seedRep (r : ℕ) : Rep 6 r (seed r) := by
+  induction r with
+  | zero => exact ⟨0,by decide,Nat.ModEq.refl _⟩
+  | succ r ih =>
+    apply combineRep ih
+    exact ⟨4^(3^6)/2187, by decide +kernel, by decide +kernel⟩
 
-private theorem exListOk_sound (s v : ℕ) (ws : List ℕ) (hok : exListOk s v ws)
-    (w : ℕ) (hw : w ∈ ws) (hlt : w < 2 ^ 15) :
-    2 ∈ Nat.digits 3 (2 ^ (s + 2 * (3 ^ v * w))) := by
-  have h := hok w hw
-  have hpow : 2 ^ (s + 2 * (3 ^ v * w)) = 2 ^ s * (4 ^ (3 ^ v)) ^ w := by
-    rw [pow_add, pow_mul, pow_mul]; norm_num
-  have hmod : (2 ^ s * powMod M50 (basePow M50 v) 15 w) % M50 =
-      2 ^ (s + 2 * (3 ^ v * w)) % M50 := by
-    rw [powMod_eq M50 (basePow M50 v) 15 w hlt, basePow_eq M50 v, hpow]
-    have hp : (4 ^ (3 ^ v) % M50) ^ w ≡ (4 ^ (3 ^ v)) ^ w [MOD M50] :=
-      (Nat.mod_modEq _ _).pow w
-    exact (Nat.ModEq.refl (2 ^ s)).mul ((Nat.mod_modEq _ _).trans hp)
-  obtain ⟨i, hi, hdig⟩ := hasTwoSound 50 _ h
-  apply digitTwo (i := i)
-  rw [digitModPow _ 50 i hi, show (3 : ℕ) ^ 50 = M50 from rfl, ← hmod]
-  exact hdig
+private def GoodAt (v w : ℕ) : Prop :=
+  ∀ m : ℕ, (m=1 ∨ m=4 ∨ m=256) → 2 ∈ Nat.digits 3 (m * 4^(3^v*w))
 
-private def block10 (c : ℕ) (excA excB : List ℕ) (b : ℕ) : Prop :=
-  ∀ w ∈ Finset.Icc (5001 + 64 * b) (5001 + 64 * b + 63),
-    w % 3 = 0 ∨ hasTwo 10 ((c * w) % 3 ^ 10) = true ∨ w ∈ excA ∨ w ∈ excB
 
-private def exc10_2_a : List ℕ := [5125, 5239, 5284, 5341, 5368, 5503, 5689, 5755, 5770, 5941, 6097, 6160, 6202, 6418, 6445, 6454, 6502, 6526, 6697, 6754, 6832, 6889, 6916, 7132, 7174, 7645, 7771, 7831, 7942, 7957, 8371, 8428, 8470, 8641, 8713, 8848, 8986, 9019, 9076, 9100, 9184, 9229, 9505, 9742, 9832, 9928, 10063, 10147, 10261, 10306, 10363, 10399, 10777, 10819, 10876, 11047, 11119, 11173, 11287, 11476, 11602, 11929]
-private def exc10_2_b : List ℕ := [12250, 12331, 12358, 12415, 12502, 12574, 12586, 12721, 12793, 12964, 13006, 13045, 13063, 13087, 13258, 13315, 13477, 13492, 13663, 13693, 13744, 14008, 14122, 14392, 14518, 14764, 14932, 14989, 15232, 15274, 15745, 15790, 15931, 16066, 16195, 16219, 16276, 16309, 16447, 16489, 16708, 16822, 16867, 16924, 16951, 16960, 17032, 17203, 17338, 17353, 17524, 17680, 18037, 18109, 18163, 18280, 18337, 18406, 18463, 18877, 18919, 18976]
-private def exc15_2 : List ℕ := [5503, 6832, 12331, 15745, 18976]
-private def exc20_2 : List ℕ := [15745]
-private def exc10_8_a : List ℕ := [5035, 5197, 5230, 5329, 5419, 5626, 5743, 6016, 6223, 6259, 6385, 6412, 6607, 6745, 6799, 6868, 6931, 7084, 7120, 7195, 7204, 7246, 7465, 7600, 7606, 7687, 8014, 8065, 8176, 8308, 8326, 8461, 8794, 8842, 9055, 9256, 9328, 9514, 9703, 9742, 9874, 9985, 10036, 10138, 10189, 10363, 10432, 10444, 10597, 10846, 10891, 10930, 11029, 11119, 11251, 11305, 11326, 11377, 11443, 11791, 11890, 12034]
-private def exc10_8_b : List ℕ := [12187, 12307, 12457, 12568, 12631, 12784, 12820, 12946, 13078, 13168, 13306, 13387, 13429, 13492, 13765, 13834, 14008, 14026, 14161, 14248, 14494, 14617, 14755, 14869, 14977, 15214, 15355, 15403, 15436, 15574, 15616, 15736, 15889, 16021, 16075, 16132, 16435, 16546, 16591, 16597, 16804, 16951, 16993, 17005, 17077, 17452, 17491, 17560, 17590, 17623, 17734, 17785, 17812, 17887, 17938, 18157, 18181, 18595, 18778, 18865, 18868, 19000]
-private def exc15_8 : List ℕ := [6223, 6799, 6931, 7246, 9703, 10138, 10930, 11251, 12034, 14617, 15214, 15436, 15616, 15889, 17005, 17452, 17887, 18868, 19000]
-private def exc20_8 : List ℕ := [10930, 19000]
+private theorem digit {n j : ℕ} (h : n / 3^j % 3 = 2) :
+    2 ∈ Nat.digits 3 n := by
+  have hn : n ≠ 0 := by intro e; simp [e] at h
+  induction j generalizing n with
+  | zero =>
+    rw [Nat.digits_eq_cons_digits_div (by decide) hn]
+    rw [pow_zero,Nat.div_one] at h
+    exact List.mem_cons.mpr (Or.inl h.symm)
+  | succ j ih =>
+    rw [Nat.digits_eq_cons_digits_div (by decide) hn]
+    rw [pow_succ', ← Nat.div_div_eq_div_mul] at h
+    exact List.mem_cons.mpr (Or.inr (ih h (by intro e; simp [e] at h)))
 
-private theorem b2_0 : block10 50770 exc10_2_a exc10_2_b 0 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_1 : block10 50770 exc10_2_a exc10_2_b 1 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_2 : block10 50770 exc10_2_a exc10_2_b 2 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_3 : block10 50770 exc10_2_a exc10_2_b 3 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_4 : block10 50770 exc10_2_a exc10_2_b 4 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_5 : block10 50770 exc10_2_a exc10_2_b 5 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_6 : block10 50770 exc10_2_a exc10_2_b 6 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_7 : block10 50770 exc10_2_a exc10_2_b 7 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_8 : block10 50770 exc10_2_a exc10_2_b 8 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_9 : block10 50770 exc10_2_a exc10_2_b 9 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_10 : block10 50770 exc10_2_a exc10_2_b 10 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_11 : block10 50770 exc10_2_a exc10_2_b 11 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_12 : block10 50770 exc10_2_a exc10_2_b 12 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_13 : block10 50770 exc10_2_a exc10_2_b 13 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_14 : block10 50770 exc10_2_a exc10_2_b 14 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_15 : block10 50770 exc10_2_a exc10_2_b 15 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_16 : block10 50770 exc10_2_a exc10_2_b 16 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_17 : block10 50770 exc10_2_a exc10_2_b 17 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_18 : block10 50770 exc10_2_a exc10_2_b 18 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_19 : block10 50770 exc10_2_a exc10_2_b 19 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_20 : block10 50770 exc10_2_a exc10_2_b 20 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_21 : block10 50770 exc10_2_a exc10_2_b 21 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_22 : block10 50770 exc10_2_a exc10_2_b 22 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_23 : block10 50770 exc10_2_a exc10_2_b 23 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_24 : block10 50770 exc10_2_a exc10_2_b 24 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_25 : block10 50770 exc10_2_a exc10_2_b 25 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_26 : block10 50770 exc10_2_a exc10_2_b 26 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_27 : block10 50770 exc10_2_a exc10_2_b 27 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_28 : block10 50770 exc10_2_a exc10_2_b 28 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_29 : block10 50770 exc10_2_a exc10_2_b 29 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_30 : block10 50770 exc10_2_a exc10_2_b 30 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_31 : block10 50770 exc10_2_a exc10_2_b 31 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_32 : block10 50770 exc10_2_a exc10_2_b 32 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_33 : block10 50770 exc10_2_a exc10_2_b 33 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_34 : block10 50770 exc10_2_a exc10_2_b 34 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_35 : block10 50770 exc10_2_a exc10_2_b 35 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_36 : block10 50770 exc10_2_a exc10_2_b 36 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_37 : block10 50770 exc10_2_a exc10_2_b 37 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_38 : block10 50770 exc10_2_a exc10_2_b 38 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_39 : block10 50770 exc10_2_a exc10_2_b 39 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_40 : block10 50770 exc10_2_a exc10_2_b 40 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_41 : block10 50770 exc10_2_a exc10_2_b 41 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_42 : block10 50770 exc10_2_a exc10_2_b 42 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_43 : block10 50770 exc10_2_a exc10_2_b 43 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_44 : block10 50770 exc10_2_a exc10_2_b 44 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_45 : block10 50770 exc10_2_a exc10_2_b 45 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_46 : block10 50770 exc10_2_a exc10_2_b 46 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_47 : block10 50770 exc10_2_a exc10_2_b 47 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_48 : block10 50770 exc10_2_a exc10_2_b 48 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_49 : block10 50770 exc10_2_a exc10_2_b 49 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_50 : block10 50770 exc10_2_a exc10_2_b 50 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_51 : block10 50770 exc10_2_a exc10_2_b 51 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_52 : block10 50770 exc10_2_a exc10_2_b 52 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_53 : block10 50770 exc10_2_a exc10_2_b 53 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_54 : block10 50770 exc10_2_a exc10_2_b 54 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_55 : block10 50770 exc10_2_a exc10_2_b 55 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_56 : block10 50770 exc10_2_a exc10_2_b 56 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_57 : block10 50770 exc10_2_a exc10_2_b 57 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_58 : block10 50770 exc10_2_a exc10_2_b 58 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_59 : block10 50770 exc10_2_a exc10_2_b 59 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_60 : block10 50770 exc10_2_a exc10_2_b 60 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_61 : block10 50770 exc10_2_a exc10_2_b 61 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_62 : block10 50770 exc10_2_a exc10_2_b 62 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_63 : block10 50770 exc10_2_a exc10_2_b 63 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_64 : block10 50770 exc10_2_a exc10_2_b 64 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_65 : block10 50770 exc10_2_a exc10_2_b 65 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_66 : block10 50770 exc10_2_a exc10_2_b 66 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_67 : block10 50770 exc10_2_a exc10_2_b 67 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_68 : block10 50770 exc10_2_a exc10_2_b 68 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_69 : block10 50770 exc10_2_a exc10_2_b 69 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_70 : block10 50770 exc10_2_a exc10_2_b 70 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_71 : block10 50770 exc10_2_a exc10_2_b 71 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_72 : block10 50770 exc10_2_a exc10_2_b 72 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_73 : block10 50770 exc10_2_a exc10_2_b 73 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_74 : block10 50770 exc10_2_a exc10_2_b 74 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_75 : block10 50770 exc10_2_a exc10_2_b 75 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_76 : block10 50770 exc10_2_a exc10_2_b 76 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_77 : block10 50770 exc10_2_a exc10_2_b 77 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_78 : block10 50770 exc10_2_a exc10_2_b 78 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_79 : block10 50770 exc10_2_a exc10_2_b 79 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_80 : block10 50770 exc10_2_a exc10_2_b 80 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_81 : block10 50770 exc10_2_a exc10_2_b 81 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_82 : block10 50770 exc10_2_a exc10_2_b 82 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_83 : block10 50770 exc10_2_a exc10_2_b 83 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_84 : block10 50770 exc10_2_a exc10_2_b 84 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_85 : block10 50770 exc10_2_a exc10_2_b 85 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_86 : block10 50770 exc10_2_a exc10_2_b 86 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_87 : block10 50770 exc10_2_a exc10_2_b 87 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_88 : block10 50770 exc10_2_a exc10_2_b 88 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_89 : block10 50770 exc10_2_a exc10_2_b 89 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_90 : block10 50770 exc10_2_a exc10_2_b 90 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_91 : block10 50770 exc10_2_a exc10_2_b 91 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_92 : block10 50770 exc10_2_a exc10_2_b 92 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_93 : block10 50770 exc10_2_a exc10_2_b 93 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_94 : block10 50770 exc10_2_a exc10_2_b 94 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_95 : block10 50770 exc10_2_a exc10_2_b 95 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_96 : block10 50770 exc10_2_a exc10_2_b 96 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_97 : block10 50770 exc10_2_a exc10_2_b 97 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_98 : block10 50770 exc10_2_a exc10_2_b 98 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_99 : block10 50770 exc10_2_a exc10_2_b 99 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_100 : block10 50770 exc10_2_a exc10_2_b 100 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_101 : block10 50770 exc10_2_a exc10_2_b 101 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_102 : block10 50770 exc10_2_a exc10_2_b 102 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_103 : block10 50770 exc10_2_a exc10_2_b 103 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_104 : block10 50770 exc10_2_a exc10_2_b 104 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_105 : block10 50770 exc10_2_a exc10_2_b 105 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_106 : block10 50770 exc10_2_a exc10_2_b 106 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_107 : block10 50770 exc10_2_a exc10_2_b 107 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_108 : block10 50770 exc10_2_a exc10_2_b 108 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_109 : block10 50770 exc10_2_a exc10_2_b 109 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_110 : block10 50770 exc10_2_a exc10_2_b 110 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_111 : block10 50770 exc10_2_a exc10_2_b 111 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_112 : block10 50770 exc10_2_a exc10_2_b 112 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_113 : block10 50770 exc10_2_a exc10_2_b 113 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_114 : block10 50770 exc10_2_a exc10_2_b 114 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_115 : block10 50770 exc10_2_a exc10_2_b 115 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_116 : block10 50770 exc10_2_a exc10_2_b 116 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_117 : block10 50770 exc10_2_a exc10_2_b 117 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_118 : block10 50770 exc10_2_a exc10_2_b 118 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_119 : block10 50770 exc10_2_a exc10_2_b 119 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_120 : block10 50770 exc10_2_a exc10_2_b 120 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_121 : block10 50770 exc10_2_a exc10_2_b 121 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_122 : block10 50770 exc10_2_a exc10_2_b 122 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_123 : block10 50770 exc10_2_a exc10_2_b 123 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_124 : block10 50770 exc10_2_a exc10_2_b 124 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_125 : block10 50770 exc10_2_a exc10_2_b 125 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_126 : block10 50770 exc10_2_a exc10_2_b 126 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_127 : block10 50770 exc10_2_a exc10_2_b 127 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_128 : block10 50770 exc10_2_a exc10_2_b 128 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_129 : block10 50770 exc10_2_a exc10_2_b 129 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_130 : block10 50770 exc10_2_a exc10_2_b 130 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_131 : block10 50770 exc10_2_a exc10_2_b 131 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_132 : block10 50770 exc10_2_a exc10_2_b 132 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_133 : block10 50770 exc10_2_a exc10_2_b 133 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_134 : block10 50770 exc10_2_a exc10_2_b 134 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_135 : block10 50770 exc10_2_a exc10_2_b 135 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_136 : block10 50770 exc10_2_a exc10_2_b 136 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_137 : block10 50770 exc10_2_a exc10_2_b 137 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_138 : block10 50770 exc10_2_a exc10_2_b 138 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_139 : block10 50770 exc10_2_a exc10_2_b 139 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_140 : block10 50770 exc10_2_a exc10_2_b 140 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_141 : block10 50770 exc10_2_a exc10_2_b 141 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_142 : block10 50770 exc10_2_a exc10_2_b 142 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_143 : block10 50770 exc10_2_a exc10_2_b 143 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_144 : block10 50770 exc10_2_a exc10_2_b 144 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_145 : block10 50770 exc10_2_a exc10_2_b 145 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_146 : block10 50770 exc10_2_a exc10_2_b 146 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_147 : block10 50770 exc10_2_a exc10_2_b 147 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_148 : block10 50770 exc10_2_a exc10_2_b 148 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_149 : block10 50770 exc10_2_a exc10_2_b 149 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_150 : block10 50770 exc10_2_a exc10_2_b 150 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_151 : block10 50770 exc10_2_a exc10_2_b 151 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_152 : block10 50770 exc10_2_a exc10_2_b 152 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_153 : block10 50770 exc10_2_a exc10_2_b 153 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_154 : block10 50770 exc10_2_a exc10_2_b 154 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_155 : block10 50770 exc10_2_a exc10_2_b 155 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_156 : block10 50770 exc10_2_a exc10_2_b 156 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_157 : block10 50770 exc10_2_a exc10_2_b 157 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_158 : block10 50770 exc10_2_a exc10_2_b 158 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_159 : block10 50770 exc10_2_a exc10_2_b 159 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_160 : block10 50770 exc10_2_a exc10_2_b 160 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_161 : block10 50770 exc10_2_a exc10_2_b 161 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_162 : block10 50770 exc10_2_a exc10_2_b 162 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_163 : block10 50770 exc10_2_a exc10_2_b 163 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_164 : block10 50770 exc10_2_a exc10_2_b 164 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_165 : block10 50770 exc10_2_a exc10_2_b 165 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_166 : block10 50770 exc10_2_a exc10_2_b 166 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_167 : block10 50770 exc10_2_a exc10_2_b 167 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_168 : block10 50770 exc10_2_a exc10_2_b 168 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_169 : block10 50770 exc10_2_a exc10_2_b 169 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_170 : block10 50770 exc10_2_a exc10_2_b 170 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_171 : block10 50770 exc10_2_a exc10_2_b 171 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_172 : block10 50770 exc10_2_a exc10_2_b 172 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_173 : block10 50770 exc10_2_a exc10_2_b 173 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_174 : block10 50770 exc10_2_a exc10_2_b 174 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_175 : block10 50770 exc10_2_a exc10_2_b 175 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_176 : block10 50770 exc10_2_a exc10_2_b 176 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_177 : block10 50770 exc10_2_a exc10_2_b 177 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_178 : block10 50770 exc10_2_a exc10_2_b 178 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_179 : block10 50770 exc10_2_a exc10_2_b 179 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_180 : block10 50770 exc10_2_a exc10_2_b 180 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_181 : block10 50770 exc10_2_a exc10_2_b 181 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_182 : block10 50770 exc10_2_a exc10_2_b 182 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_183 : block10 50770 exc10_2_a exc10_2_b 183 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_184 : block10 50770 exc10_2_a exc10_2_b 184 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_185 : block10 50770 exc10_2_a exc10_2_b 185 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_186 : block10 50770 exc10_2_a exc10_2_b 186 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_187 : block10 50770 exc10_2_a exc10_2_b 187 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_188 : block10 50770 exc10_2_a exc10_2_b 188 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_189 : block10 50770 exc10_2_a exc10_2_b 189 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_190 : block10 50770 exc10_2_a exc10_2_b 190 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_191 : block10 50770 exc10_2_a exc10_2_b 191 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_192 : block10 50770 exc10_2_a exc10_2_b 192 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_193 : block10 50770 exc10_2_a exc10_2_b 193 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_194 : block10 50770 exc10_2_a exc10_2_b 194 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_195 : block10 50770 exc10_2_a exc10_2_b 195 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_196 : block10 50770 exc10_2_a exc10_2_b 196 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_197 : block10 50770 exc10_2_a exc10_2_b 197 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_198 : block10 50770 exc10_2_a exc10_2_b 198 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_199 : block10 50770 exc10_2_a exc10_2_b 199 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_200 : block10 50770 exc10_2_a exc10_2_b 200 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_201 : block10 50770 exc10_2_a exc10_2_b 201 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_202 : block10 50770 exc10_2_a exc10_2_b 202 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_203 : block10 50770 exc10_2_a exc10_2_b 203 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_204 : block10 50770 exc10_2_a exc10_2_b 204 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_205 : block10 50770 exc10_2_a exc10_2_b 205 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_206 : block10 50770 exc10_2_a exc10_2_b 206 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_207 : block10 50770 exc10_2_a exc10_2_b 207 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_208 : block10 50770 exc10_2_a exc10_2_b 208 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_209 : block10 50770 exc10_2_a exc10_2_b 209 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_210 : block10 50770 exc10_2_a exc10_2_b 210 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_211 : block10 50770 exc10_2_a exc10_2_b 211 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_212 : block10 50770 exc10_2_a exc10_2_b 212 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_213 : block10 50770 exc10_2_a exc10_2_b 213 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_214 : block10 50770 exc10_2_a exc10_2_b 214 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_215 : block10 50770 exc10_2_a exc10_2_b 215 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_216 : block10 50770 exc10_2_a exc10_2_b 216 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_217 : block10 50770 exc10_2_a exc10_2_b 217 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
-private theorem b2_218 : block10 50770 exc10_2_a exc10_2_b 218 := by unfold block10 exc10_2_a exc10_2_b; decide +kernel
+private theorem scan_sound (x t i : ℕ) (c : scan t (x/3^i) = true) :
+    ∃ j < i+t, x / 3^j % 3 = 2 := by
+  induction t generalizing i with
+  | zero => simp [scan] at c
+  | succ t ih =>
+    rw [scan,Bool.or_eq_true] at c
+    rcases c with c | c
+    · exact ⟨i,by omega,beq_iff_eq.mp c⟩
+    rw [Nat.div_div_eq_div_mul,← pow_succ] at c
+    obtain ⟨j,h,e⟩ := ih (i+1) c
+    exact ⟨j,by omega,e⟩
 
-private theorem b2_g0 (b : ℕ) (hb1 : 0 ≤ b) (hb2 : b < 55) : block10 50770 exc10_2_a exc10_2_b b := by
-  interval_cases b
-  · exact b2_0
-  · exact b2_1
-  · exact b2_2
-  · exact b2_3
-  · exact b2_4
-  · exact b2_5
-  · exact b2_6
-  · exact b2_7
-  · exact b2_8
-  · exact b2_9
-  · exact b2_10
-  · exact b2_11
-  · exact b2_12
-  · exact b2_13
-  · exact b2_14
-  · exact b2_15
-  · exact b2_16
-  · exact b2_17
-  · exact b2_18
-  · exact b2_19
-  · exact b2_20
-  · exact b2_21
-  · exact b2_22
-  · exact b2_23
-  · exact b2_24
-  · exact b2_25
-  · exact b2_26
-  · exact b2_27
-  · exact b2_28
-  · exact b2_29
-  · exact b2_30
-  · exact b2_31
-  · exact b2_32
-  · exact b2_33
-  · exact b2_34
-  · exact b2_35
-  · exact b2_36
-  · exact b2_37
-  · exact b2_38
-  · exact b2_39
-  · exact b2_40
-  · exact b2_41
-  · exact b2_42
-  · exact b2_43
-  · exact b2_44
-  · exact b2_45
-  · exact b2_46
-  · exact b2_47
-  · exact b2_48
-  · exact b2_49
-  · exact b2_50
-  · exact b2_51
-  · exact b2_52
-  · exact b2_53
-  · exact b2_54
+private theorem hit_sound (v w u x i : ℕ) (b : 6 ≤ v)
+    (e : 4^(3^v*w) = 1+3^(v+1)*u) (c : u ≡ x [MOD 3^i])
+    (h : hit i x = true) : GoodAt v w := by
+  intro m hm
+  have small : m < 3^(v+1) :=
+    lt_of_lt_of_le (show m < 3^7 by norm_num; omega)
+      (Nat.pow_le_pow_right (by decide) (by omega))
+  have cast : scan i (m*x) = true := by
+    simp only [hit,Bool.and_eq_true] at h
+    rcases hm with rfl|rfl|rfl
+    · rw [one_mul]; exact h.1.1
+    · exact h.1.2
+    · exact h.2
+  obtain ⟨j,hj,d⟩ := scan_sound (m*x) i 0 (by simpa using cast)
+  have dmod : (m*u) % (3^j*3) = (m*x) % (3^j*3) :=
+    (c.mul_left m).of_dvd (by rw [← pow_succ];exact Nat.pow_dvd_pow 3 (by omega))
+  have q : m*4^(3^v*w)/3^(v+1) = m*u := by
+    rw [e,mul_add,mul_one,mul_left_comm m,Nat.add_mul_div_left _ _ (Nat.pow_pos (by decide)),
+      Nat.div_eq_of_lt small,zero_add]
+  apply digit (j:=v+1+j)
+  rw [pow_add,← Nat.div_div_eq_div_mul,q,← Nat.mod_mul_right_div_self,dmod,
+    Nat.mod_mul_right_div_self,d]
 
-private theorem b2_g1 (b : ℕ) (hb1 : 55 ≤ b) (hb2 : b < 110) : block10 50770 exc10_2_a exc10_2_b b := by
-  interval_cases b
-  · exact b2_55
-  · exact b2_56
-  · exact b2_57
-  · exact b2_58
-  · exact b2_59
-  · exact b2_60
-  · exact b2_61
-  · exact b2_62
-  · exact b2_63
-  · exact b2_64
-  · exact b2_65
-  · exact b2_66
-  · exact b2_67
-  · exact b2_68
-  · exact b2_69
-  · exact b2_70
-  · exact b2_71
-  · exact b2_72
-  · exact b2_73
-  · exact b2_74
-  · exact b2_75
-  · exact b2_76
-  · exact b2_77
-  · exact b2_78
-  · exact b2_79
-  · exact b2_80
-  · exact b2_81
-  · exact b2_82
-  · exact b2_83
-  · exact b2_84
-  · exact b2_85
-  · exact b2_86
-  · exact b2_87
-  · exact b2_88
-  · exact b2_89
-  · exact b2_90
-  · exact b2_91
-  · exact b2_92
-  · exact b2_93
-  · exact b2_94
-  · exact b2_95
-  · exact b2_96
-  · exact b2_97
-  · exact b2_98
-  · exact b2_99
-  · exact b2_100
-  · exact b2_101
-  · exact b2_102
-  · exact b2_103
-  · exact b2_104
-  · exact b2_105
-  · exact b2_106
-  · exact b2_107
-  · exact b2_108
-  · exact b2_109
+private theorem hit_forever {v w x z i : ℕ} (a : Rep v w x)
+    (b : 6 ≤ v) (hz : v ≤ z) (hi : i ≤ v+1) (lim : i ≤ 42)
+    (h : hit i x = true) : GoodAt z w := by
+  obtain ⟨u,e,c⟩ := a
+  obtain ⟨t,f,d⟩ := stable v w u z e hz
+  exact hit_sound z w t x i (b.trans hz) f
+    ((d.of_dvd (Nat.pow_dvd_pow 3 hi)).trans (c.of_dvd (Nat.pow_dvd_pow 3 lim))) h
 
-private theorem b2_g2 (b : ℕ) (hb1 : 110 ≤ b) (hb2 : b < 165) : block10 50770 exc10_2_a exc10_2_b b := by
-  interval_cases b
-  · exact b2_110
-  · exact b2_111
-  · exact b2_112
-  · exact b2_113
-  · exact b2_114
-  · exact b2_115
-  · exact b2_116
-  · exact b2_117
-  · exact b2_118
-  · exact b2_119
-  · exact b2_120
-  · exact b2_121
-  · exact b2_122
-  · exact b2_123
-  · exact b2_124
-  · exact b2_125
-  · exact b2_126
-  · exact b2_127
-  · exact b2_128
-  · exact b2_129
-  · exact b2_130
-  · exact b2_131
-  · exact b2_132
-  · exact b2_133
-  · exact b2_134
-  · exact b2_135
-  · exact b2_136
-  · exact b2_137
-  · exact b2_138
-  · exact b2_139
-  · exact b2_140
-  · exact b2_141
-  · exact b2_142
-  · exact b2_143
-  · exact b2_144
-  · exact b2_145
-  · exact b2_146
-  · exact b2_147
-  · exact b2_148
-  · exact b2_149
-  · exact b2_150
-  · exact b2_151
-  · exact b2_152
-  · exact b2_153
-  · exact b2_154
-  · exact b2_155
-  · exact b2_156
-  · exact b2_157
-  · exact b2_158
-  · exact b2_159
-  · exact b2_160
-  · exact b2_161
-  · exact b2_162
-  · exact b2_163
-  · exact b2_164
+private theorem certified (h v w x z : ℕ)
+    (b : 6 ≤ v) (hz : v ≤ z) (len : 41 ≤ v+h)
+    (a : Rep v w x) (c : certify h (3^(v+1)) x = true) : GoodAt z w := by
+  induction h generalizing v x with
+  | zero => exact hit_forever a b hz (by omega) le_rfl c
+  | succ h ih =>
+    rw [certify,Bool.or_eq_true,Bool.and_eq_true] at c
+    rcases c with stop|⟨stop,c⟩
+    · exact hit_forever a b hz (by omega) (by omega) stop
+    by_cases endp : v=z
+    · subst z
+      obtain ⟨u,e,d⟩ := a
+      exact hit_sound _ _ _ _ 42 b e d stop
+    rw [← pow_succ'] at c
+    exact ih (v+1) _ (by omega) (by omega) (by omega) (nextRep a) c
 
-private theorem b2_g3 (b : ℕ) (hb1 : 165 ≤ b) (hb2 : b < 219) : block10 50770 exc10_2_a exc10_2_b b := by
-  interval_cases b
-  · exact b2_165
-  · exact b2_166
-  · exact b2_167
-  · exact b2_168
-  · exact b2_169
-  · exact b2_170
-  · exact b2_171
-  · exact b2_172
-  · exact b2_173
-  · exact b2_174
-  · exact b2_175
-  · exact b2_176
-  · exact b2_177
-  · exact b2_178
-  · exact b2_179
-  · exact b2_180
-  · exact b2_181
-  · exact b2_182
-  · exact b2_183
-  · exact b2_184
-  · exact b2_185
-  · exact b2_186
-  · exact b2_187
-  · exact b2_188
-  · exact b2_189
-  · exact b2_190
-  · exact b2_191
-  · exact b2_192
-  · exact b2_193
-  · exact b2_194
-  · exact b2_195
-  · exact b2_196
-  · exact b2_197
-  · exact b2_198
-  · exact b2_199
-  · exact b2_200
-  · exact b2_201
-  · exact b2_202
-  · exact b2_203
-  · exact b2_204
-  · exact b2_205
-  · exact b2_206
-  · exact b2_207
-  · exact b2_208
-  · exact b2_209
-  · exact b2_210
-  · exact b2_211
-  · exact b2_212
-  · exact b2_213
-  · exact b2_214
-  · exact b2_215
-  · exact b2_216
-  · exact b2_217
-  · exact b2_218
+private theorem prog_sound (j r s x y k z : ℕ)
+    (b : 6 ≤ z) (a : Rep 6 r x) (d : Rep 6 s y) (hk : k < 2^j)
+    (c : prog j x y = true) : GoodAt z (r+s*k) := by
+  induction j generalizing r s x y k with
+  | zero =>
+    rw [pow_zero] at hk
+    rw [show k=0 by omega,mul_zero,add_zero]
+    exact certified 35 6 _ _ _ le_rfl b le_rfl a c
+  | succ j ih =>
+    rw [prog,Bool.and_eq_true] at c
+    have half : k/2 < 2^j := by rw [pow_succ] at hk;omega
+    by_cases h : k%2=0
+    · have e : r+s*k = r+(s+s)*(k/2) := by
+        rw [show s+s= s*2 by omega,mul_assoc,show 2*(k/2)=k by omega]
+      rw [e]
+      exact ih r (s+s) _ _ _ a (combineRep d d) half c.1
+    have e : r+s*k = r+s+(s+s)*(k/2) := by
+      rw [show s+s=s*2 by omega,mul_assoc,add_assoc]
+      rw [show s+s*(2*(k/2))=s*(1+2*(k/2)) by ring,show 1+2*(k/2)=k by omega]
+    rw [e]
+    exact ih _ _ _ _ _ (combineRep a d) (combineRep d d) half c.2
 
-private theorem all_b2 (w : ℕ) (hlo : 5000 < w) (hhi : w ≤ 19000) :
-    w % 3 = 0 ∨ hasTwo 10 ((50770 * w) % 3 ^ 10) = true ∨ w ∈ exc10_2_a ∨ w ∈ exc10_2_b := by
-  have hb : (w - 5001) / 64 < 219 := by omega
-  have hmem : w ∈ Finset.Icc (5001 + 64 * ((w - 5001) / 64)) (5001 + 64 * ((w - 5001) / 64) + 63) := by
-    rw [Finset.mem_Icc]; omega
-  set b := (w - 5001) / 64
-  by_cases hg0 : b < 55
-  · exact b2_g0 b (by omega) hg0 w hmem
-  by_cases hg1 : b < 110
-  · exact b2_g1 b (by omega) hg1 w hmem
-  by_cases hg2 : b < 165
-  · exact b2_g2 b (by omega) hg2 w hmem
-  exact b2_g3 b (by omega) hb w hmem
+private theorem translate {r x : ℕ} (a : Rep 6 r x) (t : ℕ) :
+    Rep 6 (r+3^42*t) x := by
+  obtain ⟨u,e,_⟩ := seedRep t
+  obtain ⟨d,g,_⟩ := stable 6 t u (6+42) e (by decide)
+  have big : Rep 6 (3^42*t) 0 := by
+    refine ⟨M*d,?_,Nat.modEq_zero_iff_dvd.mpr (dvd_mul_right M d)⟩
+    rw [← mul_assoc,← pow_add,g]
+    change 1+3^(6+42+1)*d = 1+3^(6+1)*(3^42*d)
+    rw [← mul_assoc,← pow_add]
+  obtain ⟨s,h,c⟩ := combineRep a big
+  refine ⟨s,h,c.trans ?_⟩
+  simpa only [combine,add_zero,mul_zero] using Nat.mod_modEq x M
 
-private theorem b8_0 : block10 1585 exc10_8_a exc10_8_b 0 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_1 : block10 1585 exc10_8_a exc10_8_b 1 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_2 : block10 1585 exc10_8_a exc10_8_b 2 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_3 : block10 1585 exc10_8_a exc10_8_b 3 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_4 : block10 1585 exc10_8_a exc10_8_b 4 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_5 : block10 1585 exc10_8_a exc10_8_b 5 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_6 : block10 1585 exc10_8_a exc10_8_b 6 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_7 : block10 1585 exc10_8_a exc10_8_b 7 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_8 : block10 1585 exc10_8_a exc10_8_b 8 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_9 : block10 1585 exc10_8_a exc10_8_b 9 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_10 : block10 1585 exc10_8_a exc10_8_b 10 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_11 : block10 1585 exc10_8_a exc10_8_b 11 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_12 : block10 1585 exc10_8_a exc10_8_b 12 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_13 : block10 1585 exc10_8_a exc10_8_b 13 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_14 : block10 1585 exc10_8_a exc10_8_b 14 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_15 : block10 1585 exc10_8_a exc10_8_b 15 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_16 : block10 1585 exc10_8_a exc10_8_b 16 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_17 : block10 1585 exc10_8_a exc10_8_b 17 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_18 : block10 1585 exc10_8_a exc10_8_b 18 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_19 : block10 1585 exc10_8_a exc10_8_b 19 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_20 : block10 1585 exc10_8_a exc10_8_b 20 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_21 : block10 1585 exc10_8_a exc10_8_b 21 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_22 : block10 1585 exc10_8_a exc10_8_b 22 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_23 : block10 1585 exc10_8_a exc10_8_b 23 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_24 : block10 1585 exc10_8_a exc10_8_b 24 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_25 : block10 1585 exc10_8_a exc10_8_b 25 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_26 : block10 1585 exc10_8_a exc10_8_b 26 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_27 : block10 1585 exc10_8_a exc10_8_b 27 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_28 : block10 1585 exc10_8_a exc10_8_b 28 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_29 : block10 1585 exc10_8_a exc10_8_b 29 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_30 : block10 1585 exc10_8_a exc10_8_b 30 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_31 : block10 1585 exc10_8_a exc10_8_b 31 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_32 : block10 1585 exc10_8_a exc10_8_b 32 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_33 : block10 1585 exc10_8_a exc10_8_b 33 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_34 : block10 1585 exc10_8_a exc10_8_b 34 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_35 : block10 1585 exc10_8_a exc10_8_b 35 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_36 : block10 1585 exc10_8_a exc10_8_b 36 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_37 : block10 1585 exc10_8_a exc10_8_b 37 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_38 : block10 1585 exc10_8_a exc10_8_b 38 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_39 : block10 1585 exc10_8_a exc10_8_b 39 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_40 : block10 1585 exc10_8_a exc10_8_b 40 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_41 : block10 1585 exc10_8_a exc10_8_b 41 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_42 : block10 1585 exc10_8_a exc10_8_b 42 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_43 : block10 1585 exc10_8_a exc10_8_b 43 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_44 : block10 1585 exc10_8_a exc10_8_b 44 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_45 : block10 1585 exc10_8_a exc10_8_b 45 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_46 : block10 1585 exc10_8_a exc10_8_b 46 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_47 : block10 1585 exc10_8_a exc10_8_b 47 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_48 : block10 1585 exc10_8_a exc10_8_b 48 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_49 : block10 1585 exc10_8_a exc10_8_b 49 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_50 : block10 1585 exc10_8_a exc10_8_b 50 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_51 : block10 1585 exc10_8_a exc10_8_b 51 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_52 : block10 1585 exc10_8_a exc10_8_b 52 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_53 : block10 1585 exc10_8_a exc10_8_b 53 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_54 : block10 1585 exc10_8_a exc10_8_b 54 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_55 : block10 1585 exc10_8_a exc10_8_b 55 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_56 : block10 1585 exc10_8_a exc10_8_b 56 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_57 : block10 1585 exc10_8_a exc10_8_b 57 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_58 : block10 1585 exc10_8_a exc10_8_b 58 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_59 : block10 1585 exc10_8_a exc10_8_b 59 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_60 : block10 1585 exc10_8_a exc10_8_b 60 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_61 : block10 1585 exc10_8_a exc10_8_b 61 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_62 : block10 1585 exc10_8_a exc10_8_b 62 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_63 : block10 1585 exc10_8_a exc10_8_b 63 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_64 : block10 1585 exc10_8_a exc10_8_b 64 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_65 : block10 1585 exc10_8_a exc10_8_b 65 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_66 : block10 1585 exc10_8_a exc10_8_b 66 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_67 : block10 1585 exc10_8_a exc10_8_b 67 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_68 : block10 1585 exc10_8_a exc10_8_b 68 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_69 : block10 1585 exc10_8_a exc10_8_b 69 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_70 : block10 1585 exc10_8_a exc10_8_b 70 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_71 : block10 1585 exc10_8_a exc10_8_b 71 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_72 : block10 1585 exc10_8_a exc10_8_b 72 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_73 : block10 1585 exc10_8_a exc10_8_b 73 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_74 : block10 1585 exc10_8_a exc10_8_b 74 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_75 : block10 1585 exc10_8_a exc10_8_b 75 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_76 : block10 1585 exc10_8_a exc10_8_b 76 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_77 : block10 1585 exc10_8_a exc10_8_b 77 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_78 : block10 1585 exc10_8_a exc10_8_b 78 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_79 : block10 1585 exc10_8_a exc10_8_b 79 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_80 : block10 1585 exc10_8_a exc10_8_b 80 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_81 : block10 1585 exc10_8_a exc10_8_b 81 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_82 : block10 1585 exc10_8_a exc10_8_b 82 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_83 : block10 1585 exc10_8_a exc10_8_b 83 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_84 : block10 1585 exc10_8_a exc10_8_b 84 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_85 : block10 1585 exc10_8_a exc10_8_b 85 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_86 : block10 1585 exc10_8_a exc10_8_b 86 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_87 : block10 1585 exc10_8_a exc10_8_b 87 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_88 : block10 1585 exc10_8_a exc10_8_b 88 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_89 : block10 1585 exc10_8_a exc10_8_b 89 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_90 : block10 1585 exc10_8_a exc10_8_b 90 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_91 : block10 1585 exc10_8_a exc10_8_b 91 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_92 : block10 1585 exc10_8_a exc10_8_b 92 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_93 : block10 1585 exc10_8_a exc10_8_b 93 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_94 : block10 1585 exc10_8_a exc10_8_b 94 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_95 : block10 1585 exc10_8_a exc10_8_b 95 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_96 : block10 1585 exc10_8_a exc10_8_b 96 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_97 : block10 1585 exc10_8_a exc10_8_b 97 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_98 : block10 1585 exc10_8_a exc10_8_b 98 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_99 : block10 1585 exc10_8_a exc10_8_b 99 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_100 : block10 1585 exc10_8_a exc10_8_b 100 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_101 : block10 1585 exc10_8_a exc10_8_b 101 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_102 : block10 1585 exc10_8_a exc10_8_b 102 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_103 : block10 1585 exc10_8_a exc10_8_b 103 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_104 : block10 1585 exc10_8_a exc10_8_b 104 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_105 : block10 1585 exc10_8_a exc10_8_b 105 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_106 : block10 1585 exc10_8_a exc10_8_b 106 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_107 : block10 1585 exc10_8_a exc10_8_b 107 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_108 : block10 1585 exc10_8_a exc10_8_b 108 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_109 : block10 1585 exc10_8_a exc10_8_b 109 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_110 : block10 1585 exc10_8_a exc10_8_b 110 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_111 : block10 1585 exc10_8_a exc10_8_b 111 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_112 : block10 1585 exc10_8_a exc10_8_b 112 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_113 : block10 1585 exc10_8_a exc10_8_b 113 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_114 : block10 1585 exc10_8_a exc10_8_b 114 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_115 : block10 1585 exc10_8_a exc10_8_b 115 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_116 : block10 1585 exc10_8_a exc10_8_b 116 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_117 : block10 1585 exc10_8_a exc10_8_b 117 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_118 : block10 1585 exc10_8_a exc10_8_b 118 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_119 : block10 1585 exc10_8_a exc10_8_b 119 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_120 : block10 1585 exc10_8_a exc10_8_b 120 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_121 : block10 1585 exc10_8_a exc10_8_b 121 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_122 : block10 1585 exc10_8_a exc10_8_b 122 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_123 : block10 1585 exc10_8_a exc10_8_b 123 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_124 : block10 1585 exc10_8_a exc10_8_b 124 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_125 : block10 1585 exc10_8_a exc10_8_b 125 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_126 : block10 1585 exc10_8_a exc10_8_b 126 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_127 : block10 1585 exc10_8_a exc10_8_b 127 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_128 : block10 1585 exc10_8_a exc10_8_b 128 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_129 : block10 1585 exc10_8_a exc10_8_b 129 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_130 : block10 1585 exc10_8_a exc10_8_b 130 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_131 : block10 1585 exc10_8_a exc10_8_b 131 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_132 : block10 1585 exc10_8_a exc10_8_b 132 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_133 : block10 1585 exc10_8_a exc10_8_b 133 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_134 : block10 1585 exc10_8_a exc10_8_b 134 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_135 : block10 1585 exc10_8_a exc10_8_b 135 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_136 : block10 1585 exc10_8_a exc10_8_b 136 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_137 : block10 1585 exc10_8_a exc10_8_b 137 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_138 : block10 1585 exc10_8_a exc10_8_b 138 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_139 : block10 1585 exc10_8_a exc10_8_b 139 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_140 : block10 1585 exc10_8_a exc10_8_b 140 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_141 : block10 1585 exc10_8_a exc10_8_b 141 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_142 : block10 1585 exc10_8_a exc10_8_b 142 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_143 : block10 1585 exc10_8_a exc10_8_b 143 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_144 : block10 1585 exc10_8_a exc10_8_b 144 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_145 : block10 1585 exc10_8_a exc10_8_b 145 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_146 : block10 1585 exc10_8_a exc10_8_b 146 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_147 : block10 1585 exc10_8_a exc10_8_b 147 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_148 : block10 1585 exc10_8_a exc10_8_b 148 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_149 : block10 1585 exc10_8_a exc10_8_b 149 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_150 : block10 1585 exc10_8_a exc10_8_b 150 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_151 : block10 1585 exc10_8_a exc10_8_b 151 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_152 : block10 1585 exc10_8_a exc10_8_b 152 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_153 : block10 1585 exc10_8_a exc10_8_b 153 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_154 : block10 1585 exc10_8_a exc10_8_b 154 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_155 : block10 1585 exc10_8_a exc10_8_b 155 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_156 : block10 1585 exc10_8_a exc10_8_b 156 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_157 : block10 1585 exc10_8_a exc10_8_b 157 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_158 : block10 1585 exc10_8_a exc10_8_b 158 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_159 : block10 1585 exc10_8_a exc10_8_b 159 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_160 : block10 1585 exc10_8_a exc10_8_b 160 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_161 : block10 1585 exc10_8_a exc10_8_b 161 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_162 : block10 1585 exc10_8_a exc10_8_b 162 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_163 : block10 1585 exc10_8_a exc10_8_b 163 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_164 : block10 1585 exc10_8_a exc10_8_b 164 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_165 : block10 1585 exc10_8_a exc10_8_b 165 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_166 : block10 1585 exc10_8_a exc10_8_b 166 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_167 : block10 1585 exc10_8_a exc10_8_b 167 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_168 : block10 1585 exc10_8_a exc10_8_b 168 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_169 : block10 1585 exc10_8_a exc10_8_b 169 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_170 : block10 1585 exc10_8_a exc10_8_b 170 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_171 : block10 1585 exc10_8_a exc10_8_b 171 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_172 : block10 1585 exc10_8_a exc10_8_b 172 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_173 : block10 1585 exc10_8_a exc10_8_b 173 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_174 : block10 1585 exc10_8_a exc10_8_b 174 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_175 : block10 1585 exc10_8_a exc10_8_b 175 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_176 : block10 1585 exc10_8_a exc10_8_b 176 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_177 : block10 1585 exc10_8_a exc10_8_b 177 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_178 : block10 1585 exc10_8_a exc10_8_b 178 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_179 : block10 1585 exc10_8_a exc10_8_b 179 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_180 : block10 1585 exc10_8_a exc10_8_b 180 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_181 : block10 1585 exc10_8_a exc10_8_b 181 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_182 : block10 1585 exc10_8_a exc10_8_b 182 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_183 : block10 1585 exc10_8_a exc10_8_b 183 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_184 : block10 1585 exc10_8_a exc10_8_b 184 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_185 : block10 1585 exc10_8_a exc10_8_b 185 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_186 : block10 1585 exc10_8_a exc10_8_b 186 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_187 : block10 1585 exc10_8_a exc10_8_b 187 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_188 : block10 1585 exc10_8_a exc10_8_b 188 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_189 : block10 1585 exc10_8_a exc10_8_b 189 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_190 : block10 1585 exc10_8_a exc10_8_b 190 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_191 : block10 1585 exc10_8_a exc10_8_b 191 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_192 : block10 1585 exc10_8_a exc10_8_b 192 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_193 : block10 1585 exc10_8_a exc10_8_b 193 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_194 : block10 1585 exc10_8_a exc10_8_b 194 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_195 : block10 1585 exc10_8_a exc10_8_b 195 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_196 : block10 1585 exc10_8_a exc10_8_b 196 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_197 : block10 1585 exc10_8_a exc10_8_b 197 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_198 : block10 1585 exc10_8_a exc10_8_b 198 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_199 : block10 1585 exc10_8_a exc10_8_b 199 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_200 : block10 1585 exc10_8_a exc10_8_b 200 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_201 : block10 1585 exc10_8_a exc10_8_b 201 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_202 : block10 1585 exc10_8_a exc10_8_b 202 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_203 : block10 1585 exc10_8_a exc10_8_b 203 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_204 : block10 1585 exc10_8_a exc10_8_b 204 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_205 : block10 1585 exc10_8_a exc10_8_b 205 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_206 : block10 1585 exc10_8_a exc10_8_b 206 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_207 : block10 1585 exc10_8_a exc10_8_b 207 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_208 : block10 1585 exc10_8_a exc10_8_b 208 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_209 : block10 1585 exc10_8_a exc10_8_b 209 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_210 : block10 1585 exc10_8_a exc10_8_b 210 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_211 : block10 1585 exc10_8_a exc10_8_b 211 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_212 : block10 1585 exc10_8_a exc10_8_b 212 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_213 : block10 1585 exc10_8_a exc10_8_b 213 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_214 : block10 1585 exc10_8_a exc10_8_b 214 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_215 : block10 1585 exc10_8_a exc10_8_b 215 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_216 : block10 1585 exc10_8_a exc10_8_b 216 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_217 : block10 1585 exc10_8_a exc10_8_b 217 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
-private theorem b8_218 : block10 1585 exc10_8_a exc10_8_b 218 := by unfold block10 exc10_8_a exc10_8_b; decide +kernel
+private theorem checked (r : ℕ) (hr : 1 ≤ r) (ht : r ≤ 64) : row r = true := by
+  by_cases h32 : r ≤ 32
+  · by_cases h16 : r ≤ 16
+    · by_cases h8 : r ≤ 8
+      · by_cases h4 : r ≤ 4
+        · by_cases h2 : r ≤ 2
+          · by_cases h1 : r ≤ 1
+            · have h : r = 1 := by omega
+              exact h.symm ▸ row_1
+            have h : r = 2 := by omega
+            exact h.symm ▸ row_2
+          by_cases h3 : r ≤ 3
+          · have h : r = 3 := by omega
+            exact h.symm ▸ row_3
+          have h : r = 4 := by omega
+          exact h.symm ▸ row_4
+        by_cases h6 : r ≤ 6
+        · by_cases h5 : r ≤ 5
+          · have h : r = 5 := by omega
+            exact h.symm ▸ row_5
+          have h : r = 6 := by omega
+          exact h.symm ▸ row_6
+        by_cases h7 : r ≤ 7
+        · have h : r = 7 := by omega
+          exact h.symm ▸ row_7
+        have h : r = 8 := by omega
+        exact h.symm ▸ row_8
+      by_cases h12 : r ≤ 12
+      · by_cases h10 : r ≤ 10
+        · by_cases h9 : r ≤ 9
+          · have h : r = 9 := by omega
+            exact h.symm ▸ row_9
+          have h : r = 10 := by omega
+          exact h.symm ▸ row_10
+        by_cases h11 : r ≤ 11
+        · have h : r = 11 := by omega
+          exact h.symm ▸ row_11
+        have h : r = 12 := by omega
+        exact h.symm ▸ row_12
+      by_cases h14 : r ≤ 14
+      · by_cases h13 : r ≤ 13
+        · have h : r = 13 := by omega
+          exact h.symm ▸ row_13
+        have h : r = 14 := by omega
+        exact h.symm ▸ row_14
+      by_cases h15 : r ≤ 15
+      · have h : r = 15 := by omega
+        exact h.symm ▸ row_15
+      have h : r = 16 := by omega
+      exact h.symm ▸ row_16
+    by_cases h24 : r ≤ 24
+    · by_cases h20 : r ≤ 20
+      · by_cases h18 : r ≤ 18
+        · by_cases h17 : r ≤ 17
+          · have h : r = 17 := by omega
+            exact h.symm ▸ row_17
+          have h : r = 18 := by omega
+          exact h.symm ▸ row_18
+        by_cases h19 : r ≤ 19
+        · have h : r = 19 := by omega
+          exact h.symm ▸ row_19
+        have h : r = 20 := by omega
+        exact h.symm ▸ row_20
+      by_cases h22 : r ≤ 22
+      · by_cases h21 : r ≤ 21
+        · have h : r = 21 := by omega
+          exact h.symm ▸ row_21
+        have h : r = 22 := by omega
+        exact h.symm ▸ row_22
+      by_cases h23 : r ≤ 23
+      · have h : r = 23 := by omega
+        exact h.symm ▸ row_23
+      have h : r = 24 := by omega
+      exact h.symm ▸ row_24
+    by_cases h28 : r ≤ 28
+    · by_cases h26 : r ≤ 26
+      · by_cases h25 : r ≤ 25
+        · have h : r = 25 := by omega
+          exact h.symm ▸ row_25
+        have h : r = 26 := by omega
+        exact h.symm ▸ row_26
+      by_cases h27 : r ≤ 27
+      · have h : r = 27 := by omega
+        exact h.symm ▸ row_27
+      have h : r = 28 := by omega
+      exact h.symm ▸ row_28
+    by_cases h30 : r ≤ 30
+    · by_cases h29 : r ≤ 29
+      · have h : r = 29 := by omega
+        exact h.symm ▸ row_29
+      have h : r = 30 := by omega
+      exact h.symm ▸ row_30
+    by_cases h31 : r ≤ 31
+    · have h : r = 31 := by omega
+      exact h.symm ▸ row_31
+    have h : r = 32 := by omega
+    exact h.symm ▸ row_32
+  by_cases h48 : r ≤ 48
+  · by_cases h40 : r ≤ 40
+    · by_cases h36 : r ≤ 36
+      · by_cases h34 : r ≤ 34
+        · by_cases h33 : r ≤ 33
+          · have h : r = 33 := by omega
+            exact h.symm ▸ row_33
+          have h : r = 34 := by omega
+          exact h.symm ▸ row_34
+        by_cases h35 : r ≤ 35
+        · have h : r = 35 := by omega
+          exact h.symm ▸ row_35
+        have h : r = 36 := by omega
+        exact h.symm ▸ row_36
+      by_cases h38 : r ≤ 38
+      · by_cases h37 : r ≤ 37
+        · have h : r = 37 := by omega
+          exact h.symm ▸ row_37
+        have h : r = 38 := by omega
+        exact h.symm ▸ row_38
+      by_cases h39 : r ≤ 39
+      · have h : r = 39 := by omega
+        exact h.symm ▸ row_39
+      have h : r = 40 := by omega
+      exact h.symm ▸ row_40
+    by_cases h44 : r ≤ 44
+    · by_cases h42 : r ≤ 42
+      · by_cases h41 : r ≤ 41
+        · have h : r = 41 := by omega
+          exact h.symm ▸ row_41
+        have h : r = 42 := by omega
+        exact h.symm ▸ row_42
+      by_cases h43 : r ≤ 43
+      · have h : r = 43 := by omega
+        exact h.symm ▸ row_43
+      have h : r = 44 := by omega
+      exact h.symm ▸ row_44
+    by_cases h46 : r ≤ 46
+    · by_cases h45 : r ≤ 45
+      · have h : r = 45 := by omega
+        exact h.symm ▸ row_45
+      have h : r = 46 := by omega
+      exact h.symm ▸ row_46
+    by_cases h47 : r ≤ 47
+    · have h : r = 47 := by omega
+      exact h.symm ▸ row_47
+    have h : r = 48 := by omega
+    exact h.symm ▸ row_48
+  by_cases h56 : r ≤ 56
+  · by_cases h52 : r ≤ 52
+    · by_cases h50 : r ≤ 50
+      · by_cases h49 : r ≤ 49
+        · have h : r = 49 := by omega
+          exact h.symm ▸ row_49
+        have h : r = 50 := by omega
+        exact h.symm ▸ row_50
+      by_cases h51 : r ≤ 51
+      · have h : r = 51 := by omega
+        exact h.symm ▸ row_51
+      have h : r = 52 := by omega
+      exact h.symm ▸ row_52
+    by_cases h54 : r ≤ 54
+    · by_cases h53 : r ≤ 53
+      · have h : r = 53 := by omega
+        exact h.symm ▸ row_53
+      have h : r = 54 := by omega
+      exact h.symm ▸ row_54
+    by_cases h55 : r ≤ 55
+    · have h : r = 55 := by omega
+      exact h.symm ▸ row_55
+    have h : r = 56 := by omega
+    exact h.symm ▸ row_56
+  by_cases h60 : r ≤ 60
+  · by_cases h58 : r ≤ 58
+    · by_cases h57 : r ≤ 57
+      · have h : r = 57 := by omega
+        exact h.symm ▸ row_57
+      have h : r = 58 := by omega
+      exact h.symm ▸ row_58
+    by_cases h59 : r ≤ 59
+    · have h : r = 59 := by omega
+      exact h.symm ▸ row_59
+    have h : r = 60 := by omega
+    exact h.symm ▸ row_60
+  by_cases h62 : r ≤ 62
+  · by_cases h61 : r ≤ 61
+    · have h : r = 61 := by omega
+      exact h.symm ▸ row_61
+    have h : r = 62 := by omega
+    exact h.symm ▸ row_62
+  by_cases h63 : r ≤ 63
+  · have h : r = 63 := by omega
+    exact h.symm ▸ row_63
+  have h : r = 64 := by omega
+  exact h.symm ▸ row_64
 
-private theorem b8_g0 (b : ℕ) (hb1 : 0 ≤ b) (hb2 : b < 55) : block10 1585 exc10_8_a exc10_8_b b := by
-  interval_cases b
-  · exact b8_0
-  · exact b8_1
-  · exact b8_2
-  · exact b8_3
-  · exact b8_4
-  · exact b8_5
-  · exact b8_6
-  · exact b8_7
-  · exact b8_8
-  · exact b8_9
-  · exact b8_10
-  · exact b8_11
-  · exact b8_12
-  · exact b8_13
-  · exact b8_14
-  · exact b8_15
-  · exact b8_16
-  · exact b8_17
-  · exact b8_18
-  · exact b8_19
-  · exact b8_20
-  · exact b8_21
-  · exact b8_22
-  · exact b8_23
-  · exact b8_24
-  · exact b8_25
-  · exact b8_26
-  · exact b8_27
-  · exact b8_28
-  · exact b8_29
-  · exact b8_30
-  · exact b8_31
-  · exact b8_32
-  · exact b8_33
-  · exact b8_34
-  · exact b8_35
-  · exact b8_36
-  · exact b8_37
-  · exact b8_38
-  · exact b8_39
-  · exact b8_40
-  · exact b8_41
-  · exact b8_42
-  · exact b8_43
-  · exact b8_44
-  · exact b8_45
-  · exact b8_46
-  · exact b8_47
-  · exact b8_48
-  · exact b8_49
-  · exact b8_50
-  · exact b8_51
-  · exact b8_52
-  · exact b8_53
-  · exact b8_54
+private theorem good_at (v w t : ℕ) (hv : 6 ≤ v) (hw : 1 ≤ w) (top : w ≤ 65536) :
+    GoodAt v (w + 3^42*t) := by
+  let r := (w-1)%64 + 1
+  let k := (w-1)/64
+  have e : (r+3^42*t)+64*k = w+3^42*t := by unfold r k; omega
+  have c := checked r (by unfold r; omega) (by unfold r; omega)
+  have h := prog_sound 10 _ _ _ _ k v hv (translate (seedRep r) t)
+    (seedRep 64) (by unfold k;omega) c
+  rwa [e] at h
 
-private theorem b8_g1 (b : ℕ) (hb1 : 55 ≤ b) (hb2 : b < 110) : block10 1585 exc10_8_a exc10_8_b b := by
-  interval_cases b
-  · exact b8_55
-  · exact b8_56
-  · exact b8_57
-  · exact b8_58
-  · exact b8_59
-  · exact b8_60
-  · exact b8_61
-  · exact b8_62
-  · exact b8_63
-  · exact b8_64
-  · exact b8_65
-  · exact b8_66
-  · exact b8_67
-  · exact b8_68
-  · exact b8_69
-  · exact b8_70
-  · exact b8_71
-  · exact b8_72
-  · exact b8_73
-  · exact b8_74
-  · exact b8_75
-  · exact b8_76
-  · exact b8_77
-  · exact b8_78
-  · exact b8_79
-  · exact b8_80
-  · exact b8_81
-  · exact b8_82
-  · exact b8_83
-  · exact b8_84
-  · exact b8_85
-  · exact b8_86
-  · exact b8_87
-  · exact b8_88
-  · exact b8_89
-  · exact b8_90
-  · exact b8_91
-  · exact b8_92
-  · exact b8_93
-  · exact b8_94
-  · exact b8_95
-  · exact b8_96
-  · exact b8_97
-  · exact b8_98
-  · exact b8_99
-  · exact b8_100
-  · exact b8_101
-  · exact b8_102
-  · exact b8_103
-  · exact b8_104
-  · exact b8_105
-  · exact b8_106
-  · exact b8_107
-  · exact b8_108
-  · exact b8_109
 
-private theorem b8_g2 (b : ℕ) (hb1 : 110 ≤ b) (hb2 : b < 165) : block10 1585 exc10_8_a exc10_8_b b := by
-  interval_cases b
-  · exact b8_110
-  · exact b8_111
-  · exact b8_112
-  · exact b8_113
-  · exact b8_114
-  · exact b8_115
-  · exact b8_116
-  · exact b8_117
-  · exact b8_118
-  · exact b8_119
-  · exact b8_120
-  · exact b8_121
-  · exact b8_122
-  · exact b8_123
-  · exact b8_124
-  · exact b8_125
-  · exact b8_126
-  · exact b8_127
-  · exact b8_128
-  · exact b8_129
-  · exact b8_130
-  · exact b8_131
-  · exact b8_132
-  · exact b8_133
-  · exact b8_134
-  · exact b8_135
-  · exact b8_136
-  · exact b8_137
-  · exact b8_138
-  · exact b8_139
-  · exact b8_140
-  · exact b8_141
-  · exact b8_142
-  · exact b8_143
-  · exact b8_144
-  · exact b8_145
-  · exact b8_146
-  · exact b8_147
-  · exact b8_148
-  · exact b8_149
-  · exact b8_150
-  · exact b8_151
-  · exact b8_152
-  · exact b8_153
-  · exact b8_154
-  · exact b8_155
-  · exact b8_156
-  · exact b8_157
-  · exact b8_158
-  · exact b8_159
-  · exact b8_160
-  · exact b8_161
-  · exact b8_162
-  · exact b8_163
-  · exact b8_164
+theorem progressions (s v w t : ℕ) (hs : s=0 ∨ s=2 ∨ s=8) (hv : 6 ≤ v)
+    (hw : 1 ≤ w) (top : w ≤ 65536) :
+    2 ∈ Nat.digits 3 (2^(s + 2*(3^v*(w+3^42*t)))) := by
+  rw [pow_add,pow_mul]
+  apply good_at v w t hv hw top (2^s)
+  rcases hs with rfl|rfl|rfl <;> decide
 
-private theorem b8_g3 (b : ℕ) (hb1 : 165 ≤ b) (hb2 : b < 219) : block10 1585 exc10_8_a exc10_8_b b := by
-  interval_cases b
-  · exact b8_165
-  · exact b8_166
-  · exact b8_167
-  · exact b8_168
-  · exact b8_169
-  · exact b8_170
-  · exact b8_171
-  · exact b8_172
-  · exact b8_173
-  · exact b8_174
-  · exact b8_175
-  · exact b8_176
-  · exact b8_177
-  · exact b8_178
-  · exact b8_179
-  · exact b8_180
-  · exact b8_181
-  · exact b8_182
-  · exact b8_183
-  · exact b8_184
-  · exact b8_185
-  · exact b8_186
-  · exact b8_187
-  · exact b8_188
-  · exact b8_189
-  · exact b8_190
-  · exact b8_191
-  · exact b8_192
-  · exact b8_193
-  · exact b8_194
-  · exact b8_195
-  · exact b8_196
-  · exact b8_197
-  · exact b8_198
-  · exact b8_199
-  · exact b8_200
-  · exact b8_201
-  · exact b8_202
-  · exact b8_203
-  · exact b8_204
-  · exact b8_205
-  · exact b8_206
-  · exact b8_207
-  · exact b8_208
-  · exact b8_209
-  · exact b8_210
-  · exact b8_211
-  · exact b8_212
-  · exact b8_213
-  · exact b8_214
-  · exact b8_215
-  · exact b8_216
-  · exact b8_217
-  · exact b8_218
+end PowerLifts
 
-private theorem all_b8 (w : ℕ) (hlo : 5000 < w) (hhi : w ≤ 19000) :
-    w % 3 = 0 ∨ hasTwo 10 ((1585 * w) % 3 ^ 10) = true ∨ w ∈ exc10_8_a ∨ w ∈ exc10_8_b := by
-  have hb : (w - 5001) / 64 < 219 := by omega
-  have hmem : w ∈ Finset.Icc (5001 + 64 * ((w - 5001) / 64)) (5001 + 64 * ((w - 5001) / 64) + 63) := by
-    rw [Finset.mem_Icc]; omega
-  set b := (w - 5001) / 64
-  by_cases hg0 : b < 55
-  · exact b8_g0 b (by omega) hg0 w hmem
-  by_cases hg1 : b < 110
-  · exact b8_g1 b (by omega) hg1 w hmem
-  by_cases hg2 : b < 165
-  · exact b8_g2 b (by omega) hg2 w hmem
-  exact b8_g3 b (by omega) hb w hmem
-
-private theorem exc15_2_a_ok : ∀ w ∈ exc10_2_a, w ∈ exc15_2 ∨ hasTwo 15 ((8730973 * w) % 3 ^ 15) = true := by
-  unfold exc10_2_a exc15_2; decide +kernel
-private theorem exc15_2_b_ok : ∀ w ∈ exc10_2_b, w ∈ exc15_2 ∨ hasTwo 15 ((8730973 * w) % 3 ^ 15) = true := by
-  unfold exc10_2_b exc15_2; decide +kernel
-private theorem exc20_2_a_ok : ∀ w ∈ exc10_2_a, w ∈ exc20_2 ∨ hasTwo 20 ((941409928 * w) % 3 ^ 20) = true := by
-  unfold exc10_2_a exc20_2; decide +kernel
-private theorem exc20_2_b_ok : ∀ w ∈ exc10_2_b, w ∈ exc20_2 ∨ hasTwo 20 ((941409928 * w) % 3 ^ 20) = true := by
-  unfold exc10_2_b exc20_2; decide +kernel
-private theorem exc25_2_a_ok : ∀ w ∈ exc10_2_a, hasTwo 25 ((293831299612 * w) % 3 ^ 25) = true := by
-  unfold exc10_2_a; decide +kernel
-private theorem exc25_2_b_ok : ∀ w ∈ exc10_2_b, hasTwo 25 ((293831299612 * w) % 3 ^ 25) = true := by
-  unfold exc10_2_b; decide +kernel
-
-private theorem exc15_8_a_ok : ∀ w ∈ exc10_8_a, w ∈ exc15_8 ∨ hasTwo 15 ((13523806 * w) % 3 ^ 15) = true := by
-  unfold exc10_8_a exc15_8; decide +kernel
-private theorem exc15_8_b_ok : ∀ w ∈ exc10_8_b, w ∈ exc15_8 ∨ hasTwo 15 ((13523806 * w) % 3 ^ 15) = true := by
-  unfold exc10_8_b exc15_8; decide +kernel
-private theorem exc20_8_a_ok : ∀ w ∈ exc10_8_a, w ∈ exc20_8 ∨ hasTwo 20 ((974900575 * w) % 3 ^ 20) = true := by
-  unfold exc10_8_a exc20_8; decide +kernel
-private theorem exc20_8_b_ok : ∀ w ∈ exc10_8_b, w ∈ exc20_8 ∨ hasTwo 20 ((974900575 * w) % 3 ^ 20) = true := by
-  unfold exc10_8_b exc20_8; decide +kernel
-private theorem exc25_8_a_ok : ∀ w ∈ exc10_8_a, hasTwo 25 ((164853767422 * w) % 3 ^ 25) = true := by
-  unfold exc10_8_a; decide +kernel
-private theorem exc25_8_b_ok : ∀ w ∈ exc10_8_b, hasTwo 25 ((164853767422 * w) % 3 ^ 25) = true := by
-  unfold exc10_8_b; decide +kernel
-
-private theorem dir2_9_a : exListOk 2 9 exc10_2_a := by unfold exListOk exc10_2_a; decide +kernel
-private theorem dir2_9_b : exListOk 2 9 exc10_2_b := by unfold exListOk exc10_2_b; decide +kernel
-private theorem dir2_10_a : exListOk 2 10 exc10_2_a := by unfold exListOk exc10_2_a; decide +kernel
-private theorem dir2_10_b : exListOk 2 10 exc10_2_b := by unfold exListOk exc10_2_b; decide +kernel
-private theorem dir2_11_a : exListOk 2 11 exc10_2_a := by unfold exListOk exc10_2_a; decide +kernel
-private theorem dir2_11_b : exListOk 2 11 exc10_2_b := by unfold exListOk exc10_2_b; decide +kernel
-private theorem dir2_12_a : exListOk 2 12 exc10_2_a := by unfold exListOk exc10_2_a; decide +kernel
-private theorem dir2_12_b : exListOk 2 12 exc10_2_b := by unfold exListOk exc10_2_b; decide +kernel
-private theorem dir2_13_a : exListOk 2 13 exc10_2_a := by unfold exListOk exc10_2_a; decide +kernel
-private theorem dir2_13_b : exListOk 2 13 exc10_2_b := by unfold exListOk exc10_2_b; decide +kernel
-private theorem dir2_14 : exListOk 2 14 exc15_2 := by unfold exListOk exc15_2; decide +kernel
-private theorem dir2_15 : exListOk 2 15 exc15_2 := by unfold exListOk exc15_2; decide +kernel
-private theorem dir2_16 : exListOk 2 16 exc15_2 := by unfold exListOk exc15_2; decide +kernel
-private theorem dir2_17 : exListOk 2 17 exc15_2 := by unfold exListOk exc15_2; decide +kernel
-private theorem dir2_18 : exListOk 2 18 exc15_2 := by unfold exListOk exc15_2; decide +kernel
-private theorem dir2_19 : exListOk 2 19 exc20_2 := by unfold exListOk exc20_2; decide +kernel
-private theorem dir2_20 : exListOk 2 20 exc20_2 := by unfold exListOk exc20_2; decide +kernel
-private theorem dir2_21 : exListOk 2 21 exc20_2 := by unfold exListOk exc20_2; decide +kernel
-private theorem dir2_22 : exListOk 2 22 exc20_2 := by unfold exListOk exc20_2; decide +kernel
-private theorem dir2_23 : exListOk 2 23 exc20_2 := by unfold exListOk exc20_2; decide +kernel
-private theorem dir8_9_a : exListOk 8 9 exc10_8_a := by unfold exListOk exc10_8_a; decide +kernel
-private theorem dir8_9_b : exListOk 8 9 exc10_8_b := by unfold exListOk exc10_8_b; decide +kernel
-private theorem dir8_10_a : exListOk 8 10 exc10_8_a := by unfold exListOk exc10_8_a; decide +kernel
-private theorem dir8_10_b : exListOk 8 10 exc10_8_b := by unfold exListOk exc10_8_b; decide +kernel
-private theorem dir8_11_a : exListOk 8 11 exc10_8_a := by unfold exListOk exc10_8_a; decide +kernel
-private theorem dir8_11_b : exListOk 8 11 exc10_8_b := by unfold exListOk exc10_8_b; decide +kernel
-private theorem dir8_12_a : exListOk 8 12 exc10_8_a := by unfold exListOk exc10_8_a; decide +kernel
-private theorem dir8_12_b : exListOk 8 12 exc10_8_b := by unfold exListOk exc10_8_b; decide +kernel
-private theorem dir8_13_a : exListOk 8 13 exc10_8_a := by unfold exListOk exc10_8_a; decide +kernel
-private theorem dir8_13_b : exListOk 8 13 exc10_8_b := by unfold exListOk exc10_8_b; decide +kernel
-private theorem dir8_14 : exListOk 8 14 exc15_8 := by unfold exListOk exc15_8; decide +kernel
-private theorem dir8_15 : exListOk 8 15 exc15_8 := by unfold exListOk exc15_8; decide +kernel
-private theorem dir8_16 : exListOk 8 16 exc15_8 := by unfold exListOk exc15_8; decide +kernel
-private theorem dir8_17 : exListOk 8 17 exc15_8 := by unfold exListOk exc15_8; decide +kernel
-private theorem dir8_18 : exListOk 8 18 exc15_8 := by unfold exListOk exc15_8; decide +kernel
-private theorem dir8_19 : exListOk 8 19 exc20_8 := by unfold exListOk exc20_8; decide +kernel
-private theorem dir8_20 : exListOk 8 20 exc20_8 := by unfold exListOk exc20_8; decide +kernel
-private theorem dir8_21 : exListOk 8 21 exc20_8 := by unfold exListOk exc20_8; decide +kernel
-private theorem dir8_22 : exListOk 8 22 exc20_8 := by unfold exListOk exc20_8; decide +kernel
-private theorem dir8_23 : exListOk 8 23 exc20_8 := by unfold exListOk exc20_8; decide +kernel
-
-private theorem solve_shift2 (v w : ℕ) (hv : 9 ≤ v) (hlo : 5000 < w) (hhi : w ≤ 19000) (hw3 : w % 3 ≠ 0) :
-    2 ∈ Nat.digits 3 (2 ^ (2 + 2 * (3 ^ v * w))) := by
-  rcases all_b2 w hlo hhi with h0 | hok | hexc
-  · exact False.elim (hw3 h0)
-  · obtain ⟨i, hi, hd⟩ := hasTwoSound 10 _ hok
-    exact valDigit2_10 v w i hv hi hd
-  · have hlt : w < 2 ^ 15 := by omega
-    by_cases hv24 : 24 ≤ v
-    · have h25 : hasTwo 25 ((293831299612 * w) % 3 ^ 25) = true := by
-        rcases hexc with ha | hb
-        · exact exc25_2_a_ok w ha
-        · exact exc25_2_b_ok w hb
-      obtain ⟨i, hi, hd⟩ := hasTwoSound 25 _ h25
-      exact valDigit2_25 v w i hv24 hi hd
-    · by_cases hv19 : 19 ≤ v
-      · have h20 : w ∈ exc20_2 ∨ hasTwo 20 ((941409928 * w) % 3 ^ 20) = true := by
-          rcases hexc with ha | hb
-          · exact exc20_2_a_ok w ha
-          · exact exc20_2_b_ok w hb
-        rcases h20 with hexc20 | hok20
-        · interval_cases v
-          · exact exListOk_sound 2 19 exc20_2 dir2_19 w hexc20 hlt
-          · exact exListOk_sound 2 20 exc20_2 dir2_20 w hexc20 hlt
-          · exact exListOk_sound 2 21 exc20_2 dir2_21 w hexc20 hlt
-          · exact exListOk_sound 2 22 exc20_2 dir2_22 w hexc20 hlt
-          · exact exListOk_sound 2 23 exc20_2 dir2_23 w hexc20 hlt
-        · obtain ⟨i, hi, hd⟩ := hasTwoSound 20 _ hok20
-          exact valDigit2_20 v w i hv19 hi hd
-      · by_cases hv14 : 14 ≤ v
-        · have h15 : w ∈ exc15_2 ∨ hasTwo 15 ((8730973 * w) % 3 ^ 15) = true := by
-            rcases hexc with ha | hb
-            · exact exc15_2_a_ok w ha
-            · exact exc15_2_b_ok w hb
-          rcases h15 with hexc15 | hok15
-          · interval_cases v
-            · exact exListOk_sound 2 14 exc15_2 dir2_14 w hexc15 hlt
-            · exact exListOk_sound 2 15 exc15_2 dir2_15 w hexc15 hlt
-            · exact exListOk_sound 2 16 exc15_2 dir2_16 w hexc15 hlt
-            · exact exListOk_sound 2 17 exc15_2 dir2_17 w hexc15 hlt
-            · exact exListOk_sound 2 18 exc15_2 dir2_18 w hexc15 hlt
-          · obtain ⟨i, hi, hd⟩ := hasTwoSound 15 _ hok15
-            exact valDigit2_15 v w i hv14 hi hd
-        · rcases hexc with ha | hb
-          · interval_cases v
-            · exact exListOk_sound 2 9 exc10_2_a dir2_9_a w ha hlt
-            · exact exListOk_sound 2 10 exc10_2_a dir2_10_a w ha hlt
-            · exact exListOk_sound 2 11 exc10_2_a dir2_11_a w ha hlt
-            · exact exListOk_sound 2 12 exc10_2_a dir2_12_a w ha hlt
-            · exact exListOk_sound 2 13 exc10_2_a dir2_13_a w ha hlt
-          · interval_cases v
-            · exact exListOk_sound 2 9 exc10_2_b dir2_9_b w hb hlt
-            · exact exListOk_sound 2 10 exc10_2_b dir2_10_b w hb hlt
-            · exact exListOk_sound 2 11 exc10_2_b dir2_11_b w hb hlt
-            · exact exListOk_sound 2 12 exc10_2_b dir2_12_b w hb hlt
-            · exact exListOk_sound 2 13 exc10_2_b dir2_13_b w hb hlt
-
-private theorem solve_shift8 (v w : ℕ) (hv : 9 ≤ v) (hlo : 5000 < w) (hhi : w ≤ 19000) (hw3 : w % 3 ≠ 0) :
-    2 ∈ Nat.digits 3 (2 ^ (8 + 2 * (3 ^ v * w))) := by
-  rcases all_b8 w hlo hhi with h0 | hok | hexc
-  · exact False.elim (hw3 h0)
-  · obtain ⟨i, hi, hd⟩ := hasTwoSound 10 _ hok
-    exact valDigit8_10 v w i hv hi hd
-  · have hlt : w < 2 ^ 15 := by omega
-    by_cases hv24 : 24 ≤ v
-    · have h25 : hasTwo 25 ((164853767422 * w) % 3 ^ 25) = true := by
-        rcases hexc with ha | hb
-        · exact exc25_8_a_ok w ha
-        · exact exc25_8_b_ok w hb
-      obtain ⟨i, hi, hd⟩ := hasTwoSound 25 _ h25
-      exact valDigit8_25 v w i hv24 hi hd
-    · by_cases hv19 : 19 ≤ v
-      · have h20 : w ∈ exc20_8 ∨ hasTwo 20 ((974900575 * w) % 3 ^ 20) = true := by
-          rcases hexc with ha | hb
-          · exact exc20_8_a_ok w ha
-          · exact exc20_8_b_ok w hb
-        rcases h20 with hexc20 | hok20
-        · interval_cases v
-          · exact exListOk_sound 8 19 exc20_8 dir8_19 w hexc20 hlt
-          · exact exListOk_sound 8 20 exc20_8 dir8_20 w hexc20 hlt
-          · exact exListOk_sound 8 21 exc20_8 dir8_21 w hexc20 hlt
-          · exact exListOk_sound 8 22 exc20_8 dir8_22 w hexc20 hlt
-          · exact exListOk_sound 8 23 exc20_8 dir8_23 w hexc20 hlt
-        · obtain ⟨i, hi, hd⟩ := hasTwoSound 20 _ hok20
-          exact valDigit8_20 v w i hv19 hi hd
-      · by_cases hv14 : 14 ≤ v
-        · have h15 : w ∈ exc15_8 ∨ hasTwo 15 ((13523806 * w) % 3 ^ 15) = true := by
-            rcases hexc with ha | hb
-            · exact exc15_8_a_ok w ha
-            · exact exc15_8_b_ok w hb
-          rcases h15 with hexc15 | hok15
-          · interval_cases v
-            · exact exListOk_sound 8 14 exc15_8 dir8_14 w hexc15 hlt
-            · exact exListOk_sound 8 15 exc15_8 dir8_15 w hexc15 hlt
-            · exact exListOk_sound 8 16 exc15_8 dir8_16 w hexc15 hlt
-            · exact exListOk_sound 8 17 exc15_8 dir8_17 w hexc15 hlt
-            · exact exListOk_sound 8 18 exc15_8 dir8_18 w hexc15 hlt
-          · obtain ⟨i, hi, hd⟩ := hasTwoSound 15 _ hok15
-            exact valDigit8_15 v w i hv14 hi hd
-        · rcases hexc with ha | hb
-          · interval_cases v
-            · exact exListOk_sound 8 9 exc10_8_a dir8_9_a w ha hlt
-            · exact exListOk_sound 8 10 exc10_8_a dir8_10_a w ha hlt
-            · exact exListOk_sound 8 11 exc10_8_a dir8_11_a w ha hlt
-            · exact exListOk_sound 8 12 exc10_8_a dir8_12_a w ha hlt
-            · exact exListOk_sound 8 13 exc10_8_a dir8_13_a w ha hlt
-          · interval_cases v
-            · exact exListOk_sound 8 9 exc10_8_b dir8_9_b w hb hlt
-            · exact exListOk_sound 8 10 exc10_8_b dir8_10_b w hb hlt
-            · exact exListOk_sound 8 11 exc10_8_b dir8_11_b w hb hlt
-            · exact exListOk_sound 8 12 exc10_8_b dir8_12_b w hb hlt
-            · exact exListOk_sound 8 13 exc10_8_b dir8_13_b w hb hlt
-
-theorem main : OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1.H2 := by
-  intro v w hv hlo hhi hw3
-  exact ⟨solve_shift2 v w hv hlo hhi hw3, solve_shift8 v w hv hlo hhi hw3⟩
-
-end OMA.P_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1_H2
-
-theorem OMA.solution : OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1.H2 :=
-  OMA.P_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1_H2.main
-
+theorem OMA.solution : OMA.R_Arxiv_2107_12475_CollatzLike_R1_H2_R1_H1_R2_H3_R1_H3_R1_H3_R1.H2 := by
+  intro v w hv lo hi _
+  constructor
+  · simpa only [Nat.mul_zero,Nat.add_zero] using
+      PowerLifts.progressions 2 v w 0 (by decide) (by omega) (by omega) (by omega)
+  · simpa only [Nat.mul_zero,Nat.add_zero] using
+      PowerLifts.progressions 8 v w 0 (by decide) (by omega) (by omega) (by omega)

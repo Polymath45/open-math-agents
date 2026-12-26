@@ -1,146 +1,40 @@
 import OMAReductions.R_oeis_a372030_R1_H1_R2
 
--- Step oeis-a372030.R1.H1.R2.H1: hypothesis H1 of reduction oeis-a372030.R1.H1.R2
 -- Credit: @sn31122
--- H1 := ∀ x : ℕ, 0 < x → x ≤ 400 → ∃ n : ℕ, 0 < n ∧ a n = x
-
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/oeis-a372030.R1.H1.R2.H1.lean
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/reductions/oeis-a372030.R1.H1.R2.lean (@sn31122)
+-- Credit: @Polymath45
+-- Source: https://oeis.org/A372030 (Rémy Sigrist)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/reductions/oeis-a372030.R1.H1.R1.lean (@sn31122)
 /-!
-Every positive integer up to 400 is a term of A372030. A computable copy of the greedy (`cst`, with
-a search started at a lower bound for the least missing value) is proved equal to `terms` for all
-`k` (`terms_eq_cst`), and the kernel evaluates 250 steps (`cst_check`, `decide +kernel`).
+Compute the greedy pairs directly. With s the bits of the used values
+and z the parent term, the forbidden positions are zero, the used
+positions, and their translates by -z. Incrementing this mask flips
+the consecutive low ones and the first zero, so the highest flipped
+bit is the proposed least admissible choice. We check both admissibility
+and minimality independently.
 -/
 
-namespace OMA.Proof_oeis_a372030_R1_H1_R2_H1
-
+namespace Prefix372030
 open OMA.S_oeis_a372030
 
-/-! A verified computable copy of the greedy, evaluated by the kernel for 250 steps. -/
-
-/-- Boolean list membership. -/
-private def memb (x : ℕ) : List ℕ → Bool
-  | [] => false
-  | y :: L => Nat.beq x y || memb x L
-
-private theorem memb_iff (x : ℕ) (L : List ℕ) : memb x L = true ↔ x ∈ L := by
-  induction L with
-  | nil => simp [memb]
-  | cons y L ih =>
-    simp only [memb, Bool.or_eq_true, ih, List.mem_cons, Nat.beq_eq]
-
-/-- First `m' ≥ m` (within the fuel) with `m' ∉ L` and `m' + p ∉ L`. -/
-private def srch (L : List ℕ) (p : ℕ) : ℕ → ℕ → ℕ
-  | 0, m => m
-  | f + 1, m => if memb m L || memb (m + p) L then srch L p f (m + 1) else m
-
-/-- Advance a lower bound for the least missing value past members of `L`. -/
-private def adv (L : List ℕ) : ℕ → ℕ → ℕ
-  | 0, x => x
-  | f + 1, x => if memb x L then adv L f (x + 1) else x
-
-/-- Computable greedy state: the list of the first `2k + 1` terms and a lower bound for its least
-missing positive value. -/
-private def cst : ℕ → List ℕ × ℕ
-  | 0 => ([1], 2)
-  | k + 1 =>
-    let L := (cst k).1
-    let lm := (cst k).2
-    let p := L.getD k 0
-    let m := srch L p (L.foldr max 0 + 2) lm
-    let L' := L ++ [m, m + p]
-    (L', adv L' (L'.length + 1) lm)
-
-/-- `1, ..., n` all belong to `L`. -/
-private def allIn (L : List ℕ) : ℕ → Bool
-  | 0 => true
-  | n + 1 => memb (n + 1) L && allIn L n
-
-private theorem allIn_iff (L : List ℕ) (n : ℕ) :
-    allIn L n = true ↔ ∀ x : ℕ, 0 < x → x ≤ n → x ∈ L := by
-  induction n with
-  | zero =>
-    simp only [allIn, true_iff]
-    intro x hx hle
-    omega
-  | succ n ih =>
-    simp only [allIn, Bool.and_eq_true, memb_iff, ih]
-    constructor
-    · rintro ⟨h1, h2⟩ x hx hle
-      rcases Nat.lt_or_ge x (n + 1) with h | h
-      · exact h2 x hx (by omega)
-      · rw [show x = n + 1 by omega]; exact h1
-    · intro h
-      exact ⟨h (n + 1) (by omega) le_rfl, fun x hx hle => h x hx (by omega)⟩
-
-private theorem list_mem_le_foldr_max {L : List ℕ} {x : ℕ} (hx : x ∈ L) : x ≤ L.foldr max 0 := by
-  induction L with
-  | nil => simp at hx
-  | cons hd tl ih =>
-    simp only [List.foldr_cons]
-    rcases List.mem_cons.mp hx with rfl | htl
-    · exact le_max_left _ _
-    · exact (ih htl).trans (le_max_right _ _)
-
-private theorem srch_spec (L : List ℕ) (p : ℕ) :
-    ∀ f m : ℕ, m ≤ srch L p f m ∧
-      (∀ m' : ℕ, m ≤ m' → m' < srch L p f m → m' ∈ L ∨ m' + p ∈ L) ∧
-      (srch L p f m = m + f ∨ (srch L p f m ∉ L ∧ srch L p f m + p ∉ L)) := by
-  intro f
-  induction f with
-  | zero =>
-    intro m
-    simp only [srch]
-    exact ⟨le_rfl, fun m' h1 h2 => by omega, Or.inl (by omega)⟩
-  | succ f ih =>
-    intro m
-    by_cases hb : (memb m L || memb (m + p) L) = true
-    · have hs : srch L p (f + 1) m = srch L p f (m + 1) := by simp only [srch, hb, if_true]
-      rw [hs]
-      obtain ⟨h1, h2, h3⟩ := ih (m + 1)
-      refine ⟨by omega, fun m' hm' hlt => ?_, h3.imp_left (fun h => by omega)⟩
-      rcases Nat.eq_or_lt_of_le hm' with rfl | hlt'
-      · simpa [Bool.or_eq_true, memb_iff] using hb
-      · exact h2 m' (by omega) hlt
-    · have hs : srch L p (f + 1) m = m := by simp only [srch, hb]; simp
-      rw [hs]
-      simp only [Bool.or_eq_true, memb_iff, not_or] at hb
-      exact ⟨le_rfl, fun m' h1 h2 => by omega, Or.inr hb⟩
-
-private theorem adv_spec (L : List ℕ) :
-    ∀ f x : ℕ, x ≤ adv L f x ∧ ∀ y : ℕ, x ≤ y → y < adv L f x → y ∈ L := by
-  intro f
-  induction f with
-  | zero => intro x; simp only [adv]; exact ⟨le_rfl, fun y h1 h2 => by omega⟩
-  | succ f ih =>
-    intro x
-    by_cases hb : memb x L = true
-    · have hs : adv L (f + 1) x = adv L f (x + 1) := by simp only [adv, hb, if_true]
-      rw [hs]
-      obtain ⟨h1, h2⟩ := ih (x + 1)
-      refine ⟨by omega, fun y hy hlt => ?_⟩
-      rcases Nat.eq_or_lt_of_le hy with rfl | hlt'
-      · exact (memb_iff _ _).mp hb
-      · exact h2 y (by omega) hlt
-    · have hs : adv L (f + 1) x = x := by simp only [adv, hb]; simp
-      rw [hs]
-      exact ⟨le_rfl, fun y h1 h2 => by omega⟩
-
-private theorem terms_length (k : ℕ) : (terms k).length = 2 * k + 1 := by
+private lemma terms_length (k : ℕ) : (terms k).length = 2 * k + 1 := by
   induction k with
   | zero => rfl
   | succ k ih =>
     simp only [terms, List.length_append, List.length_cons, List.length_nil]
     omega
 
-private theorem getD_append_left {l₁ l₂ : List ℕ} {i : ℕ} (hi : i < l₁.length) :
+private lemma getD_append_left {l₁ l₂ : List ℕ} {i : ℕ} (hi : i < l₁.length) :
     (l₁ ++ l₂).getD i 0 = l₁.getD i 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
 
-private theorem terms_getD_succ {k i : ℕ} (hi : i < 2 * k + 1) :
+private lemma terms_getD_succ {k i : ℕ} (hi : i < 2 * k + 1) :
     (terms (k + 1)).getD i 0 = (terms k).getD i 0 := by
   simp only [terms]
   exact getD_append_left (by rw [terms_length]; exact hi)
 
-private theorem terms_getD_le {k k' i : ℕ} (hkk : k ≤ k') (hi : i < 2 * k + 1) :
+private lemma terms_getD_le {k k' i : ℕ} (hkk : k ≤ k') (hi : i < 2 * k + 1) :
     (terms k').getD i 0 = (terms k).getD i 0 := by
   obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hkk
   induction d with
@@ -148,105 +42,122 @@ private theorem terms_getD_le {k k' i : ℕ} (hkk : k ≤ k') (hi : i < 2 * k + 
   | succ d ih =>
     rw [← Nat.add_assoc, terms_getD_succ (by omega), ih (by omega)]
 
-private theorem a_eq_terms_getD {n k : ℕ} (hn : 1 ≤ n) (hnk : n ≤ 2 * k + 1) :
+private lemma a_eq_terms_getD {n k : ℕ} (hn : 1 ≤ n) (hnk : n ≤ 2 * k + 1) :
     a n = (terms k).getD (n - 1) 0 := by
   unfold a
   by_cases h : k ≤ n
   · exact terms_getD_le h (by omega)
   · exact (terms_getD_le (by omega) (by omega)).symm
 
-/-- The greedy choice agrees with the search started at a lower bound for the least missing value. -/
-private theorem choose_eq_srch (L : List ℕ) (k lm : ℕ) (hp : 0 < L.getD k 0) (hlm : 1 ≤ lm)
-    (hinv : ∀ x : ℕ, 0 < x → x < lm → x ∈ L) :
-    choose L (k + 1) = srch L (L.getD k 0) (L.foldr max 0 + 2) lm := by
-  set p := L.getD k 0 with hpdef
-  set r := srch L p (L.foldr max 0 + 2) lm with hr
-  obtain ⟨h1, h2, h3⟩ := srch_spec L p (L.foldr max 0 + 2) lm
-  rw [← hr] at h1 h2 h3
-  have hgood : r ∉ L ∧ r + p ∉ L := by
-    rcases h3 with h | h
-    · constructor
-      · intro hm; have := list_mem_le_foldr_max hm; omega
-      · intro hm; have := list_mem_le_foldr_max hm; omega
-    · exact h
-  unfold choose
-  simp only [Nat.add_sub_cancel, op]
-  rw [← hpdef]
-  apply le_antisymm
-  · exact Nat.sInf_le ⟨by omega, hgood.1, by omega, hgood.2, by omega⟩
-  · refine le_csInf ⟨r, ?_⟩ ?_
-    · exact ⟨by omega, hgood.1, by omega, hgood.2, by omega⟩
-    rintro m ⟨hm0, hmL, -, hmpL, -⟩
-    by_contra hlt
-    push Not at hlt
-    by_cases hml : m < lm
-    · exact hmL (hinv m hm0 hml)
-    · rcases h2 m (by omega) hlt with h | h
-      · exact hmL h
-      · exact hmpL h
+private lemma getD_mem_of_lt {L : List ℕ} {i : ℕ} (hi : i < L.length) :
+    L.getD i 0 ∈ L := by
+  rw [List.getD_eq_getElem _ _ hi]
+  exact List.getElem_mem hi
 
-private theorem terms_eq_cst (k : ℕ) :
-    terms k = (cst k).1 ∧ 1 ≤ (cst k).2 ∧ (∀ x : ℕ, 0 < x → x < (cst k).2 → x ∈ (cst k).1) ∧
-      ∀ x ∈ (cst k).1, 0 < x := by
-  induction k with
+private lemma mem_terms_iff {k x : ℕ} :
+    x ∈ terms k ↔ ∃ j : ℕ, 1 ≤ j ∧ j ≤ 2 * k + 1 ∧ a j = x := by
+  constructor
+  · intro hx
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
+    have hlen : i < 2 * k + 1 := by rw [← terms_length k]; exact hi
+    refine ⟨i + 1, by omega, by omega, ?_⟩
+    rw [a_eq_terms_getD (n := i + 1) (k := k) (by omega) (by omega)]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+  · rintro ⟨j, hj1, hj2, rfl⟩
+    rw [a_eq_terms_getD hj1 hj2]
+    exact getD_mem_of_lt (by rw [terms_length]; omega)
+
+private def blocked (s z : ℕ) := 1 ||| s ||| (s >>> z)
+
+private def propose (s z : ℕ) : ℕ :=
+  let f := blocked s z
+  (f ^^^ (f+1)).log2
+
+private def check : ℕ → ℕ → ℕ → List ℕ → Bool
+  | 0, _, s, _ => decide (((s ||| 1) &&& (2^406-1)) = 2^405-1)
+  | n+1, k, s, L =>
+    let z := L.getD k 0
+    let m := propose s z
+    decide (0 < z ∧ 0 < m ∧ s.testBit m = false ∧ s.testBit (m+z) = false ∧
+      (blocked s z &&& (2^m-1)) = 2^m-1) &&
+      check n (k+1) (s ||| 2^m ||| 2^(m+z)) (L ++ [m,m+z])
+
+private def Exact (s : ℕ) (L : List ℕ) := ∀ i, s.testBit i = true ↔ i ∈ L
+
+private theorem step {s k m : ℕ} (hs : Exact s (terms k))
+    (h : let z := (terms k).getD k 0
+         0 < z ∧ 0 < m ∧ s.testBit m = false ∧ s.testBit (m+z) = false ∧
+         (blocked s z &&& (2^m-1)) = 2^m-1) :
+    terms (k+1) = terms k ++ [m, m + (terms k).getD k 0] := by
+  let z := (terms k).getD k 0
+  unfold Exact at hs
+  obtain ⟨hz,hm,hx,hy,low⟩ := h
+  have adm : 0 < m ∧ m ∉ terms k ∧ 0 < m+z ∧ m+z ∉ terms k ∧ m+z ≠ m := by
+    refine ⟨hm, ?_, by dsimp [z]; omega, ?_, by dsimp [z]; omega⟩
+    · exact fun hmem => Bool.noConfusion (((hs m).mpr hmem).symm.trans hx)
+    · exact fun hmem => Bool.noConfusion (((hs (m+z)).mpr hmem).symm.trans hy)
+  have he : OMA.S_oeis_a372030.choose (terms k) (k+1) = m := by
+    unfold OMA.S_oeis_a372030.choose op
+    simp only [Nat.add_sub_cancel]
+    refine le_antisymm (Nat.sInf_le adm) (le_csInf ⟨m,adm⟩ ?_)
+    rintro i ⟨hi,hu,_,hv,_⟩
+    by_contra! hlt
+    have b := congrArg (fun x : ℕ => x.testBit i) low
+    simp only [blocked, Nat.testBit_and, Nat.testBit_two_pow_sub_one,
+      decide_eq_true hlt, Bool.and_true, Nat.testBit_or, Bool.or_eq_true,
+      Nat.testBit_shiftRight, Nat.testBit_one_eq_true_iff_self_eq_zero, hs] at b
+    rcases b with (e|e)|e
+    · omega
+    · exact hu e
+    · exact hv (Nat.add_comm _ i ▸ e)
+  rw [terms, he]
+  rfl
+
+private theorem sound {n k s : ℕ} (hs : Exact s (terms k))
+    (h : check n k s (terms k) = true) :
+    ∀ i : ℕ, 0 < i → i ≤ 405 → (i ∈ terms (k+n) ↔ i < 405) := by
+  induction n generalizing k s with
   | zero =>
-    refine ⟨rfl, by decide, ?_, ?_⟩
-    · intro x hx hlt
-      simp only [cst] at hlt ⊢
-      simp only [List.mem_singleton]
-      omega
-    · intro x hx
-      simp only [cst, List.mem_singleton] at hx
-      omega
-  | succ k ih =>
-    obtain ⟨hL, hlm, hinv, hpos⟩ := ih
-    set L := (cst k).1 with hLdef
-    set lm := (cst k).2 with hlmdef
-    have hlen : k < L.length := by rw [← hL, terms_length]; omega
-    have hp : 0 < L.getD k 0 := by
-      apply hpos
-      rw [List.getD_eq_getElem _ _ hlen]
-      exact List.getElem_mem hlen
-    set p := L.getD k 0 with hpdef
-    set r := srch L p (L.foldr max 0 + 2) lm with hr
-    have hch : choose L (k + 1) = r := choose_eq_srch L k lm hp hlm hinv
-    obtain ⟨hr1, -, -⟩ := srch_spec L p (L.foldr max 0 + 2) lm
-    rw [← hr] at hr1
-    have hc1 : (cst (k + 1)).1 = L ++ [r, r + p] := rfl
-    have hc2 : (cst (k + 1)).2 = adv (L ++ [r, r + p]) ((L ++ [r, r + p]).length + 1) lm := rfl
-    have ht : terms (k + 1) = L ++ [r, r + p] := by
-      simp only [terms]
-      rw [hL, hch]
-      rfl
-    obtain ⟨ha1, ha2⟩ := adv_spec (L ++ [r, r + p]) ((L ++ [r, r + p]).length + 1) lm
-    refine ⟨by rw [ht, hc1], by rw [hc2]; omega, ?_, ?_⟩
-    · intro x hx hlt
-      rw [hc1]
-      rw [hc2] at hlt
-      by_cases hxl : x < lm
-      · exact List.mem_append_left _ (hinv x hx hxl)
-      · exact ha2 x (by omega) hlt
-    · intro x hx
-      rw [hc1] at hx
-      rcases List.mem_append.mp hx with h | h
-      · exact hpos x h
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-        omega
+    intro i hi hu
+    simp only [check, decide_eq_true_eq] at h
+    have b := congrArg (fun x : ℕ => x.testBit i) h
+    simp only [Nat.testBit_and, Nat.testBit_two_pow_sub_one,
+      decide_eq_true (show i < 406 by omega), Bool.and_true] at b
+    rw [Nat.add_zero, ← hs]
+    have hb := congrArg (fun x : Bool => x = true) b
+    simpa [Nat.testBit_or, Nat.testBit_one_eq_true_iff_self_eq_zero, hi.ne'] using hb
+  | succ n ih =>
+    simp only [check, Bool.and_eq_true, decide_eq_true_eq] at h
+    let z := (terms k).getD k 0
+    let m := propose s z
+    have he := step (m := m) hs h.1
+    have ht : Exact (s ||| 2^m ||| 2^(m+z)) (terms (k+1)) := by
+      rw [he]
+      unfold Exact at hs
+      intro i
+      simp only [Nat.testBit_or, Nat.testBit_two_pow, Bool.or_eq_true, decide_eq_true_eq,
+        hs, List.mem_append, List.mem_cons, List.not_mem_nil, or_assoc, or_false, z, eq_comm (a:=i)]
+    rw [show k+n.succ = k+1+n by omega]
+    apply ih ht
+    rw [he]
+    exact h.2
 
-private theorem cst_check : allIn (cst 250).1 400 = true := by decide +kernel
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 2400000 in
+private theorem checked : check 250 0 2 [1] = true := by decide +kernel
 
-theorem small_values : ∀ x : ℕ, 0 < x → x ≤ 400 → ∃ n : ℕ, 0 < n ∧ a n = x := by
-  intro x hx hle
-  have hmem : x ∈ terms 250 := by
-    rw [(terms_eq_cst 250).1]
-    exact (allIn_iff _ _).mp cst_check x hx hle
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
-  refine ⟨i + 1, by omega, ?_⟩
-  have hlen : i < 2 * 250 + 1 := by rw [← terms_length 250]; exact hi
-  rw [a_eq_terms_getD (n := i + 1) (k := 250) (by omega) (by omega), Nat.add_sub_cancel,
-    List.getD_eq_getElem _ _ hi]
+theorem coverage {v : ℕ} (hv : 0 < v) (hu : v ≤ 405) :
+    (∃ i, 1 ≤ i ∧ i ≤ 501 ∧ a i = v) ↔ v < 405 := by
+  have base : Exact 2 (terms 0) := by
+    intro i
+    change ((2:ℕ)^1).testBit i = true ↔ i ∈ [1]
+    simp only [Nat.testBit_two_pow, decide_eq_true_eq, List.mem_singleton, eq_comm (a:=i)]
+  exact mem_terms_iff.symm.trans
+    (sound base checked v hv hu)
 
-end OMA.Proof_oeis_a372030_R1_H1_R2_H1
+end Prefix372030
 
-theorem OMA.solution : OMA.R_oeis_a372030_R1_H1_R2.H1 :=
-  OMA.Proof_oeis_a372030_R1_H1_R2_H1.small_values
+theorem OMA.solution : OMA.R_oeis_a372030_R1_H1_R2.H1 := by
+  intro x hp h
+  obtain ⟨i,hi,_,he⟩ := (Prefix372030.coverage hp (by omega)).mpr (by omega)
+  exact ⟨i,hi,he⟩

@@ -1,5 +1,13 @@
 import OMAStatements.S_mo_224886
 
+-- Source: https://mathoverflow.net/questions/224886
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-224886.lean
+/-!
+Pull a subset back from the bounded ordinal coding its ground-model cover.
+Applied to a cofinal family of initial segments of a fresh subset, this
+would place their union in the ground model.
+-/
+
 namespace OMA.P_mo_224886
 
 open OMA.S_mo_224886 Cardinal Set
@@ -32,67 +40,39 @@ lemma cons_mem {x : ZFSet.{0}} {v : ℕ → ZFSet.{0}} (hx : x ∈ M) (hv : ∀ 
   | 0 => hx
   | n + 1 => hv n
 
-lemma D.congr {P Q : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (h' : ∀ v, (∀ n, v n ∈ M) → (P v ↔ Q v)) : D M Q := by
+variable {P Q : (ℕ → ZFSet.{0}) → Prop}
+
+lemma D.congr (h : D M P) (h' : ∀ v, (∀ n, v n ∈ M) → (P v ↔ Q v)) : D M Q := by
   obtain ⟨p, hp⟩ := h
   exact ⟨p, fun v hv => (hp v hv).trans (h' v hv)⟩
 
 lemma D.mem (i j : ℕ) : D M fun v => v i ∈ v j := ⟨.mem i j, fun _ _ => Iff.rfl⟩
 lemma D.eq (i j : ℕ) : D M fun v => v i = v j := ⟨.eq i j, fun _ _ => Iff.rfl⟩
 
-lemma D.neg {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) : D M fun v => ¬ P v := by
+lemma D.neg (h : D M P) : D M fun v => ¬ P v := by
   obtain ⟨p, hp⟩ := h
   exact ⟨.neg p, fun v hv => not_congr (hp v hv)⟩
 
-lemma D.and {P Q : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (h' : D M Q) : D M fun v => P v ∧ Q v := by
+lemma D.and (h : D M P) (h' : D M Q) : D M fun v => P v ∧ Q v := by
   obtain ⟨p, hp⟩ := h
   obtain ⟨q, hq⟩ := h'
   exact ⟨.and p q, fun v hv => and_congr (hp v hv) (hq v hv)⟩
 
-lemma D.all {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) : D M fun v => ∀ x ∈ M, P (cons x v) := by
+lemma D.all (h : D M P) : D M fun v => ∀ x ∈ M, P (cons x v) := by
   obtain ⟨p, hp⟩ := h
   exact ⟨.all p, fun v hv => forall₂_congr fun x hx => hp _ (cons_mem hx hv)⟩
 
-lemma D.imp {P Q : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (h' : D M Q) : D M fun v => P v → Q v :=
+lemma D.imp (h : D M P) (h' : D M Q) : D M fun v => P v → Q v :=
   (h.and h'.neg).neg.congr fun v _ => by tauto
 
-lemma D.or {P Q : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (h' : D M Q) : D M fun v => P v ∨ Q v :=
+lemma D.or (h : D M P) (h' : D M Q) : D M fun v => P v ∨ Q v :=
   (h.neg.and h'.neg).neg.congr fun v _ => by tauto
 
-lemma D.iff {P Q : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (h' : D M Q) : D M fun v => (P v ↔ Q v) :=
+lemma D.iff (h : D M P) (h' : D M Q) : D M fun v => (P v ↔ Q v) :=
   ((h.imp h').and (h'.imp h)).congr fun v _ => by tauto
 
-lemma D.ex {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) : D M fun v => ∃ x ∈ M, P (cons x v) :=
+lemma D.ex (h : D M P) : D M fun v => ∃ x ∈ M, P (cons x v) :=
   h.neg.all.neg.congr fun v _ => by push Not; rfl
-
-/-- Renaming of variables. -/
-def lift (s : ℕ → ℕ) : ℕ → ℕ
-  | 0 => 0
-  | n + 1 => s n + 1
-
-def ren : Fm → (ℕ → ℕ) → Fm
-  | .mem i j, s => .mem (s i) (s j)
-  | .eq i j, s => .eq (s i) (s j)
-  | .neg p, s => .neg (ren p s)
-  | .and p q, s => .and (ren p s) (ren q s)
-  | .all p, s => .all (ren p (lift s))
-
-lemma sat_ren (p : Fm) : ∀ (s : ℕ → ℕ) (v : ℕ → ZFSet.{0}), Sat M (ren p s) v ↔ Sat M p fun n => v (s n) := by
-  induction p with
-  | mem i j => intro s v; rfl
-  | eq i j => intro s v; rfl
-  | neg p ih => intro s v; exact not_congr (ih s v)
-  | and p q h1 h2 => intro s v; exact and_congr (h1 s v) (h2 s v)
-  | all p ih =>
-    intro s v
-    refine forall₂_congr fun x _ => ?_
-    rw [ih]
-    have : (fun n => cons x v (lift s n)) = cons x fun n => v (s n) := by
-      funext n; cases n <;> rfl
-    rw [this]
-
-lemma D.ren {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) (s : ℕ → ℕ) : D M fun v => P fun n => v (s n) := by
-  obtain ⟨p, hp⟩ := h
-  exact ⟨OMA.P_mo_224886.ren p s, fun v hv => (sat_ren p s v).trans (hp _ fun n => hv _)⟩
 
 variable (hM : InnerZF M)
 include hM
@@ -103,10 +83,6 @@ lemma sing_mem {x : ZFSet.{0}} (hx : x ∈ M) : ({x} : ZFSet.{0}) ∈ M := by
 
 lemma pair_mem {x y : ZFSet.{0}} (hx : x ∈ M) (hy : y ∈ M) : ZFSet.pair x y ∈ M :=
   hM.pair _ (sing_mem hM hx) _ (hM.pair _ hx _ hy)
-
-lemma of_pair_mem {x y : ZFSet.{0}} (h : ZFSet.pair x y ∈ M) : x ∈ M ∧ y ∈ M := by
-  have h1 : ({x, y} : ZFSet.{0}) ∈ M := hM.trans _ h _ (by simp [ZFSet.pair])
-  exact ⟨hM.trans _ h1 _ (by simp), hM.trans _ h1 _ (by simp)⟩
 
 lemma ext_mem {x y : ZFSet.{0}} (hx : x ∈ M) (hy : y ∈ M) : x = y ↔ ∀ z ∈ M, (z ∈ x ↔ z ∈ y) := by
   constructor
@@ -143,77 +119,11 @@ lemma D.pm (i j k : ℕ) : D M fun v => ZFSet.pair (v i) (v j) ∈ v k := by
   · rintro ⟨p, _, rfl, h⟩; exact h
   · intro h; exact ⟨_, pair_mem hM (hv i) (hv j), rfl, h⟩
 
-lemma sepD {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) {v : ℕ → ZFSet.{0}} (hv : ∀ n, v n ∈ M) {a : ZFSet.{0}}
+lemma sepD (h : D M P) {v : ℕ → ZFSet.{0}} (hv : ∀ n, v n ∈ M) {a : ZFSet.{0}}
     (ha : a ∈ M) : ∃ b ∈ M, ∀ x, x ∈ b ↔ x ∈ a ∧ P (cons x v) := by
   obtain ⟨p, hp⟩ := h
   obtain ⟨b, hb, h⟩ := hM.sep p v hv a ha
   refine ⟨b, hb, fun x => (h x).trans (and_congr_right fun hx => hp _ (cons_mem (hM.trans _ ha _ hx) hv))⟩
-
-lemma collD {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) {v : ℕ → ZFSet.{0}} (hv : ∀ n, v n ∈ M) {a : ZFSet.{0}}
-    (ha : a ∈ M) (h' : ∀ x ∈ a, ∃ y ∈ M, P (cons y (cons x v))) :
-    ∃ b ∈ M, ∀ x ∈ a, ∃ y ∈ b, P (cons y (cons x v)) := by
-  obtain ⟨p, hp⟩ := h
-  have h1 : ∀ x ∈ a, ∀ y ∈ M, (Sat M p (cons y (cons x v)) ↔ P (cons y (cons x v))) := fun x hx y hy =>
-    hp _ (cons_mem hy (cons_mem (hM.trans _ ha _ hx) hv))
-  obtain ⟨b, hb, h2⟩ := hM.coll p v hv a ha fun x hx => by
-    obtain ⟨y, hy, h3⟩ := h' x hx
-    exact ⟨y, hy, (h1 x hx y hy).2 h3⟩
-  refine ⟨b, hb, fun x hx => ?_⟩
-  obtain ⟨y, hy, h3⟩ := h2 x hx
-  exact ⟨y, hy, (h1 x hx y (hM.trans _ hb _ hy)).1 h3⟩
-
-/-- The image of a set under a definable function. -/
-lemma image_mem {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) {v : ℕ → ZFSet.{0}} (hv : ∀ n, v n ∈ M) {a : ZFSet.{0}}
-    (ha : a ∈ M) (h' : ∀ x ∈ a, ∃ y ∈ M, ∀ z ∈ M, (P (cons z (cons x v)) ↔ z = y)) :
-    ∃ b ∈ M, ∀ z, z ∈ b ↔ z ∈ M ∧ ∃ x ∈ a, P (cons z (cons x v)) := by
-  obtain ⟨b, hb, h1⟩ := collD hM h hv ha fun x hx => by
-    obtain ⟨y, hy, h2⟩ := h' x hx
-    exact ⟨y, hy, (h2 y hy).2 rfl⟩
-  -- variables: z, a, v
-  have h2 : D M fun w => ∃ x ∈ M, x ∈ w 1 ∧ P (cons (w 0) (cons x fun n => w (n + 2))) := by
-    refine D.congr (D.ex ((D.mem 0 2).and (h.ren fun n => match n with | 0 => 1 | 1 => 0 | n + 2 => n + 3))) ?_
-    intro w _
-    refine exists_congr fun x => and_congr_right fun _ => and_congr Iff.rfl ?_
-    have : (fun n => cons x w (match n with | 0 => 1 | 1 => 0 | n + 2 => n + 3)) =
-        cons (w 0) (cons x fun n => w (n + 2)) := by
-      funext n; rcases n with _ | _ | n <;> rfl
-    rw [← this]
-  obtain ⟨c, hc, h3⟩ := sepD hM h2 (cons_mem ha hv) hb
-  refine ⟨c, hc, fun z => (h3 z).trans ?_⟩
-  constructor
-  · rintro ⟨hz, x, _, hx, h4⟩
-    exact ⟨hM.trans _ hb _ hz, x, hx, h4⟩
-  · rintro ⟨hz, x, hx, h4⟩
-    refine ⟨?_, x, hM.trans _ ha _ hx, hx, h4⟩
-    obtain ⟨y, hy, h5⟩ := h' x hx
-    obtain ⟨y', hy', h6⟩ := h1 x hx
-    rw [(h5 z hz).1 h4, ← (h5 y' (hM.trans _ hb _ hy')).1 h6]
-    exact hy'
-
-/-- The graph of a definable function on a set. -/
-lemma graph_mem {P : (ℕ → ZFSet.{0}) → Prop} (h : D M P) {v : ℕ → ZFSet.{0}} (hv : ∀ n, v n ∈ M) {a : ZFSet.{0}}
-    (ha : a ∈ M) (h' : ∀ x ∈ a, ∃ y ∈ M, ∀ z ∈ M, (P (cons z (cons x v)) ↔ z = y)) :
-    ∃ b ∈ M, ∀ z, z ∈ b ↔ ∃ x ∈ a, ∃ y ∈ M, P (cons y (cons x v)) ∧ z = ZFSet.pair x y := by
-  have h2 : D M fun w => ∃ y ∈ M, P (cons y fun n => w (n + 1)) ∧ w 0 = ZFSet.pair (w 1) y := by
-    refine D.congr (D.ex ((h.ren fun n => match n with | 0 => 0 | n + 1 => n + 2).and (D.pair hM 2 0 1))) ?_
-    intro w _
-    refine exists_congr fun x => and_congr_right fun _ => and_congr ?_ Iff.rfl
-    have : (fun n => cons x w (match n with | 0 => 0 | n + 1 => n + 2)) = cons x fun n => w (n + 1) := by
-      funext n; rcases n with _ | n <;> rfl
-    rw [← this]
-  obtain ⟨b, hb, h3⟩ := image_mem hM h2 hv ha fun x hx => by
-    obtain ⟨y, hy, h4⟩ := h' x hx
-    refine ⟨ZFSet.pair x y, pair_mem hM (hM.trans _ ha _ hx) hy, fun z _ => ?_⟩
-    constructor
-    · rintro ⟨y', hy', h5, h6⟩
-      rw [← (h4 y' hy').1 h5]; exact h6
-    · rintro rfl
-      exact ⟨y, hy, (h4 y hy).2 rfl, rfl⟩
-  refine ⟨b, hb, fun z => (h3 z).trans ?_⟩
-  constructor
-  · rintro ⟨_, x, hx, y, hy, h5, h6⟩; exact ⟨x, hx, y, hy, h5, h6⟩
-  · rintro ⟨x, hx, y, hy, h5, rfl⟩
-    exact ⟨pair_mem hM (hM.trans _ ha _ hx) hy, x, hx, y, hy, h5, rfl⟩
 
 end Def
 
@@ -273,22 +183,13 @@ theorem uncovered {k : Or} (hk : NoNewBounded M k) (hc : k.cof = ℵ₀) {X : ZF
 
 end
 
-theorem main :
-    ∀ M : Set ZFSet.{0}, InnerZF M →
-      (∀ k : Ordinal.{0}, NoNewBounded M k → ∀ P ∈ M, Small M k P → ∀ G : ZFSet.{0}, G ⊆ P → G ∈ M) ∧
-      (∀ k : Ordinal.{0}, NoNewBounded M k → k.cof = Cardinal.aleph0 →
-        ∀ X : ZFSet.{0}, X ⊆ k.toZFSet → X ∉ M → ∃ Y, Uncovered M k Y) ∧
-      (NoNewBounded M (Ordinal.omega Ordinal.omega0) →
-        (∀ P ∈ M, Small M (Ordinal.omega Ordinal.omega0) P → ∀ G : ZFSet.{0}, G ⊆ P → G ∈ M) ∧
-        ∀ X : ZFSet.{0}, X ⊆ (Ordinal.omega Ordinal.omega0).toZFSet → X ∉ M →
-          ∃ Y, Uncovered M (Ordinal.omega Ordinal.omega0) Y) := by
+end OMA.P_mo_224886
+
+open OMA.P_mo_224886
+
+theorem OMA.solution : type_of% @OMA.S_mo_224886.main := by
   intro M hM
   refine ⟨fun k hk P hP hs G hG => small_sub hM hk hP hs hG, fun k hk hc X hX hXM => uncovered hM hk hc hX hXM,
     fun hk => ⟨fun P hP hs G hG => small_sub hM hk hP hs hG, fun X hX hXM => uncovered hM hk ?_ hX hXM⟩⟩
   rw [Ordinal.cof_omega Ordinal.isSuccLimit_omega0]
   exact Ordinal.cof_omega0
-
-end OMA.P_mo_224886
-
-theorem OMA.solution : type_of% @OMA.S_mo_224886.main := by
-  exact OMA.P_mo_224886.main

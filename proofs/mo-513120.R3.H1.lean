@@ -1,5 +1,6 @@
 import OMAReductions.R_mo_513120_R3
-import Mathlib
+
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-513120.R3.H1.lean
 
 open OMA.S_mo_513120
 
@@ -12,32 +13,21 @@ private theorem rule (n : ℕ) (hn : 2 ≤ n) :
 theorem OMA.solution : OMA.R_mo_513120_R3.H1 := by
   intro n he hc hl p hp h7
   obtain ⟨pp,dp,hn⟩ := Nat.mem_primeFactors.mp (Finset.mem_of_mem_erase hp)
-  have two : 2 ≤ n := le_trans (by omega : 2 ≤ p) (Nat.le_of_dvd (by omega) dp)
+  have two : 2 ≤ n := le_trans pp.two_le (Nat.le_of_dvd (by omega) dp)
   have big : 2*p < n := by
     have dvd : 2*p ∣ n :=
       ((Nat.coprime_primes Nat.prime_two pp).mpr (by omega)).mul_dvd_of_dvd_of_dvd
         (even_iff_two_dvd.mp he) dp
-    have le := Nat.le_of_dvd (by omega : 0 < n) dvd
-    apply lt_of_le_of_ne le
-    intro e
-    have sub : n.primeFactors.erase 2 ⊆ {p} := by
-      intro r hr
-      have hm := Finset.mem_of_mem_erase hr
-      have rp := Nat.prime_of_mem_primeFactors hm
-      have dr : r ∣ 2*p := e.symm ▸ Nat.dvd_of_mem_primeFactors hm
-      rcases rp.dvd_mul.mp dr with d|d
-      · exact (Finset.ne_of_mem_erase hr ((Nat.prime_dvd_prime_iff_eq rp Nat.prime_two).mp d)).elim
-      · exact Finset.mem_singleton.mpr ((Nat.prime_dvd_prime_iff_eq rp pp).mp d)
-    have := Finset.card_le_card sub
-    simp only [Finset.card_singleton] at this
-    omega
+    refine lt_of_le_of_ne (Nat.le_of_dvd (by omega) dvd) ?_
+    rintro rfl
+    rw [Nat.primeFactors_mul (by decide) pp.ne_zero, Nat.prime_two.primeFactors,
+      pp.primeFactors, Finset.singleton_union, Finset.erase_insert (by simp; omega)] at hc
+    simp at hc
   have win := (rule n two).mp hl p (Finset.mem_of_mem_erase hp)
-  have ex : ∃ s ∈ (n-p).primeFactors, losing (n-p-s) = true := by
-    by_contra! contra
-    have lose := (rule (n-p) (by omega)).mpr fun s hs => by
-      simpa using contra s hs
-    simp [win] at lose
-  obtain ⟨s,hs,ls⟩ := ex
+  have h : ¬ losing (n-p) = true := by simp [win]
+  rw [rule _ (by omega)] at h
+  push Not at h
+  obtain ⟨s,hs,ls⟩ := h
   obtain ⟨sp,ds,_⟩ := Nat.mem_primeFactors.mp hs
   have sl : s < n-p := by
     apply lt_of_le_of_ne (Nat.le_of_dvd (by omega) ds)
@@ -50,4 +40,4 @@ theorem OMA.solution : OMA.R_mo_513120_R3.H1 := by
     have := even_iff_two_dvd.mp he
     have := Nat.odd_iff.mp (pp.odd_of_ne_two (by omega))
     omega
-  exact ⟨s,n-p-s,sp,ne,Nat.dvd_sub ds (dvd_refl _),by omega,by omega,ls⟩
+  exact ⟨s,n-p-s,sp,ne,Nat.dvd_sub ds (dvd_refl _),by omega,by omega,by simpa using ls⟩

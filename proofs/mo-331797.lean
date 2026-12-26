@@ -1,4 +1,6 @@
 import OMAStatements.S_mo_331797
+-- Credit: @connoranderson
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-331797.lean
 
 /-!
 The authors of the source comments, alpoge and LSpice, suggest reducing the
@@ -19,31 +21,21 @@ private lemma half_grid_cos (N : ℕ) (u : ℤ) (hu : ¬ ((2*N+1:ℕ):ℤ) ∣ u
   have hx : sin x ≠ 0 := by
     intro h0
     obtain ⟨z,hz⟩ := sin_eq_zero_iff.mp h0
-    have he : (z:ℝ)*(2*N+1)=u := by
-      dsimp [x] at hz
-      field_simp [hp] at hz
-      exact hz
-    apply hu
-    exact ⟨z, by exact_mod_cast (he.symm.trans (mul_comm _ _))⟩
-  have h := Real.sin_mul_sum_cos N (2*x) x
-  have hh : x * 2 * N = (u:ℝ)*π - x := by dsimp [x]; field_simp [hp]; ring
+    dsimp [x] at hz
+    field_simp [hp] at hz
+    exact hu ⟨z, by exact_mod_cast (hz.symm.trans (mul_comm _ _))⟩
+  have hh : 2*(N*x) = (u:ℝ)*π - x := by dsimp [x]; field_simp [hp]; ring
   have H : sin x * (∑ i ∈ range N, cos ((u:ℝ)*(2*i+1)*π/(2*N+1))) =
       sin ((N:ℝ)*x) * cos ((N:ℝ)*x) := by
-    convert h using 1
+    convert Real.sin_mul_sum_cos N (2*x) x using 1
     · congr 1
       · ring
       · apply sum_congr rfl; intro i _; congr 1; dsimp [x]; ring
     · congr 1 <;> congr 1 <;> ring
-  have hs : 2*(sin ((N:ℝ)*x)*cos ((N:ℝ)*x)) = -((-1:ℝ)^u)*sin x := by
-    rw [show 2*(sin ((N:ℝ)*x)*cos ((N:ℝ)*x)) = sin (2*((N:ℝ)*x)) by rw [Real.sin_two_mul]; ring,
-      show 2*((N:ℝ)*x)=(u:ℝ)*π-x by rw [←hh];ring, Real.sin_int_mul_pi_sub]
-    ring
+  have hs := Real.sin_two_mul ((N:ℝ)*x)
+  rw [hh, Real.sin_int_mul_pi_sub] at hs
   apply mul_left_cancel₀ hx
-  linear_combination H+hs/2
-
-end OMA.S_mo_331797
-namespace OMA.S_mo_331797
-open Finset Real
+  linear_combination H - hs / 2
 
 private lemma sin_grid_ne (N q i : ℕ) (ho : Odd q) :
     sin ((q:ℝ)*(2*i+1)*π/(4*N+2)) ≠ 0 := by
@@ -58,12 +50,6 @@ private lemma sin_grid_ne (N q i : ℕ) (ho : Odd q) :
     linear_combination -he
   exact (ho.mul (show Odd (2*i+1) from ⟨i,rfl⟩)).not_two_dvd_nat (by exact_mod_cast hd)
 
-private lemma step_sine (x : ℝ) (hx : sin x ≠ 0) (t : ℕ) :
-    sin ((2*((t:ℝ)+1)+1)*x)/sin x - sin ((2*(t:ℝ)+1)*x)/sin x =
-      2*cos (2*((t:ℝ)+1)*x) := by
-  rw [← sub_div, div_eq_iff hx, sin_sub_sin]
-  ring_nf
-
 private lemma positive_sum (N q t : ℕ) (ho : Odd q) (hc : q.Coprime (2*N+1))
     (ht : t < 2*N+1) : sineSum N q (q*(2*t+1)) = magnitude N t := by
   induction t with
@@ -74,10 +60,8 @@ private lemma positive_sum (N q t : ℕ) (ho : Odd q) (hc : q.Coprime (2*N+1))
   | succ t ih =>
     have hj := ih (by omega)
     have hn : ¬ ((2*N+1:ℕ):ℤ) ∣ ((q*(t+1):ℕ):ℤ) := by
-      intro h
-      have hd : 2*N+1 ∣ q*(t+1) := by exact_mod_cast h
-      have hd' := hc.symm.dvd_of_dvd_mul_left hd
-      exact (Nat.not_dvd_of_pos_of_lt (by omega) ht) hd'
+      norm_cast
+      exact fun h => (Nat.not_dvd_of_pos_of_lt (by omega) ht) (hc.symm.dvd_of_dvd_mul_left h)
     have hsum := half_grid_cos N (q*(t+1):ℕ) hn
     have hs : sineSum N q (q*(2*(t+1)+1)) - sineSum N q (q*(2*t+1)) =
         2 * ∑ i ∈ range N, cos (((q*(t+1):ℕ):ℝ)*(2*i+1)*π/(2*N+1)) := by
@@ -85,17 +69,16 @@ private lemma positive_sum (N q t : ℕ) (ho : Odd q) (hc : q.Coprime (2*N+1))
       rw [← sum_sub_distrib, mul_sum]
       apply sum_congr rfl
       intro i _
-      convert step_sine ((q:ℝ)*(2*i+1)*π/(4*N+2)) (sin_grid_ne N q i ho) t using 2 <;>
-        push_cast <;> congr 1 <;> ring_nf <;> field_simp <;> ring
+      rw [← sub_div, div_eq_iff (sin_grid_ne N q i ho), sin_sub_sin]
+      push_cast
+      rw [show 4*(N:ℝ)+2 = 2*(2*N+1) by ring]
+      simp only [div_eq_mul_inv, mul_inv_rev]
+      ring
     rw [show (((q*(t+1):ℕ):ℤ):ℝ) = ((q*(t+1):ℕ):ℝ) by norm_cast] at hsum
     rw [hsum, zpow_natCast, pow_mul, ho.neg_one_pow] at hs
     unfold magnitude at hj ⊢
     rw [pow_succ] at hs ⊢
     linarith
-
-end OMA.S_mo_331797
-namespace OMA.S_mo_331797
-open Finset Real
 
 private lemma q_odd (N q : ℕ) (hc : q.Coprime (4*N+2)) : Odd q :=
   Nat.coprime_two_right.mp (Nat.Coprime.of_dvd_right ⟨2*N+1, by ring⟩ hc)
@@ -114,23 +97,15 @@ private lemma signed_residue (N q r : ℕ) (hc : q.Coprime (4*N+2)) (hr : Odd r)
     rw [← ZMod.natCast_eq_natCast_iff]
     simp only [a, Nat.cast_mul, ZMod.natCast_zmod_val, ← mul_assoc, ZMod.coe_mul_inv_eq_one q hco,
       one_mul]
-  have hodd : Odd a := by
-    have h₂ := hmod.of_dvd (dvd_mul_right 2 p)
-    change r%2=(q*a)%2 at h₂
-    rw [Nat.mul_mod, Nat.odd_iff.mp ho, one_mul, Nat.mod_mod, Nat.odd_iff.mp hr] at h₂
-    exact Nat.odd_iff.mpr h₂.symm
+  have h₂ := hmod.of_dvd (dvd_mul_right 2 p)
+  change r%2=(q*a)%2 at h₂
+  rw [Nat.mul_mod, Nat.odd_iff.mp ho, one_mul, Nat.mod_mod, Nat.odd_iff.mp hr] at h₂
   by_cases hlow : a < p
-  · obtain ⟨t,ht⟩ := hodd
-    exact ⟨t,by dsimp [p] at hlow; omega, Or.inl (ht ▸ hmod)⟩
-  · have hmid : a ≠ p := by dsimp [p]; obtain ⟨t,ht⟩ := hodd; omega
-    let b := 2*p-a
-    have hab : a+b=2*p := by dsimp [b]; omega
-    have hbodd : Odd b := by rw [Nat.odd_iff] at hodd ⊢; omega
-    obtain ⟨t,ht⟩ := hbodd
-    refine ⟨t,by dsimp [p] at *; omega, Or.inr ?_⟩
-    change r+q*(2*t+1) ≡ 0 [MOD 2*p]
-    rw [← ht]
-    refine (hmod.add_right (q*b)).trans ?_
+  · obtain ⟨t, ht⟩ := Nat.odd_iff.mpr h₂.symm
+    exact ⟨t, by dsimp [p] at hlow; omega, Or.inl (ht ▸ hmod)⟩
+  · have hab : a + (2*(p - 1 - a/2)+1) = 2*p := by dsimp [p] at *; omega
+    refine ⟨p - 1 - a/2, by dsimp [p] at *; omega, Or.inr ?_⟩
+    refine (hmod.add_right _).trans ?_
     rw [← Nat.mul_add, hab, Nat.modEq_zero_iff_dvd]
     exact dvd_mul_left _ _
 
@@ -170,7 +145,7 @@ private lemma sum_congr_neg (N q r c : ℕ) (he : r+c ≡ 0 [MOD 2*(4*N+2)]) :
     grid_sin_congr N i r (-(c:ℤ)) hg
 
 end OMA.S_mo_331797
-open OMA.S_mo_331797 in
+open OMA.S_mo_331797
 theorem OMA.solution : type_of% @OMA.S_mo_331797.main := by
   intro N q r p hc _ _ _ hr
   have ho := q_odd N q hc

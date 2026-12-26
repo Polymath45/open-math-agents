@@ -1,96 +1,58 @@
 import OMAReductions.R_oeis_a091508_R2_H1_R1_H1_R1
 
--- Step oeis-a091508.R2.H1.R1.H1.R1.H1
 -- Credit: @StarrySky123123
 -- Source: https://oeis.org/A091508 (corrected recurrence, offset 1)
--- Related work: @MMace31 checked first hits for n ≤ 300 on branch R1.
--- https://github.com/lefttosolve2/open-math-agents/blob/3a85fd08eaef545752298d180a3b8d45eea327ef/proofs/oeis-a091508.R1.H1.lean
--- The parent reduction's positivity and two-step return lemmas are by @William7743.
 
-namespace OMA.A091508Prefix
+-- Step oeis-a091508.R2.H1.R1.H1.R1.H1: hypothesis H1 of reduction oeis-a091508.R2.H1.R1.H1.R1
+-- Credit: @Polymath45
+-- H1 := ∀ n : ℕ, 0 < n → n ≤ 300 → (∃ j : ℕ, b n j ≤ j+1) →     ∃ C : ℕ, 0 < C ∧ ∀ N : ℕ, ∃ i ≥ N, b n i = C
 
-open OMA.S_oeis_a091508 OMA.R_oeis_a091508_R2_H1_R1
+-- Benoit Cloitre's A091508. Sam Chapman reported numerical verification far
+-- beyond these 300 seeds in the OEIS comments. We recompute the finite hits.
+-- Source: https://oeis.org/A091508
+-- The two-step recurrence even_returns by @William7743 is in the imported
+-- reduction, with next_hit as its induction step.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/bb34c3a8825a76a35ebe2cb4d297419e1e25825a/reductions/oeis-a091508.R2.H1.R1.lean (via LTS Wiki)
 
-private def update (i x : ℕ) : ℕ :=
-  let d := (i + 2).gcd x
-  if d = 1 then x + (i + 2) else x / d
+open OMA.S_oeis_a091508
 
-/-- Move an initial value to the common checkpoint. -/
-private def advance (i x : ℕ) : ℕ → ℕ
-  | 0 => x
-  | t + 1 => advance (i + 1) (update i x) t
+namespace A091508Return
 
-private lemma advance_eq (n i t : ℕ) : advance i (b n i) t = b n (i + t) := by
-  induction t generalizing i with
-  | zero => rfl
-  | succ t ih =>
-    change advance (i + 1) (b n (i + 1)) t = _
-    rw [ih, show i + 1 + t = i + (t + 1) by omega]
+/-- Test a trajectory for a visit to one in at most k more updates. -/
+private def hits : ℕ → ℕ → ℕ → Bool
+  | 0, _, x => x == 1
+  | k+1, j, x =>
+    if x = 1 then true else
+    let g := Nat.gcd (j+2) x
+    hits k (j+1) (if g = 1 then x + (j+2) else x / g)
 
-/-- Test the closed interval of times from i to i+t. -/
-private def visit (i x : ℕ) : ℕ → Bool
-  | 0 => x == 1
-  | t + 1 => if x = 1 then true else visit (i + 1) (update i x) t
+private theorem sound (k n j : ℕ) (ok : hits k j (b n j) = true) :
+    ∃ i, b n i = 1 := by
+  induction k generalizing j with
+  | zero => exact ⟨j, by simpa [hits] using ok⟩
+  | succ k ih =>
+    by_cases one : b n j = 1
+    · exact ⟨j, one⟩
+    apply ih (j+1)
+    rw [b]
+    simpa only [hits, if_neg one] using ok
 
-private lemma visit_iff (n i t : ℕ) :
-    visit i (b n i) t = true ↔ ∃ j, i ≤ j ∧ j ≤ i+t ∧ b n j = 1 := by
-  induction t generalizing i with
-  | zero =>
-    simp only [visit, beq_iff_eq, Nat.add_zero]
-    constructor
-    · exact fun h => ⟨i, le_rfl, le_rfl, h⟩
-    · rintro ⟨j, lo, hi, hj⟩
-      rwa [le_antisymm lo hi]
-  | succ t ih =>
-    by_cases h : b n i = 1
-    · exact iff_of_true (by rw [visit, if_pos h]) ⟨i, le_rfl, by omega, h⟩
-    rw [visit, if_neg h]
-    change visit (i+1) (b n (i+1)) t = true ↔ _
-    rw [ih]
-    constructor
-    · rintro ⟨j, lo, hi, hj⟩
-      exact ⟨j, by omega, by omega, hj⟩
-    · rintro ⟨j, lo, hi, hj⟩
-      have ne : i ≠ j := fun e => h (e.symm ▸ hj)
-      exact ⟨j, by omega, by omega, hj⟩
-
-/-- At time 9, all initial values in the prefix lie in a much shorter interval.
-The two indices keep the depth of each bounded quantifier small. -/
-private lemma checkpoint :
-    ∀ q, q < 96 → ∀ r, r < 125 → 125*q+r < 11943 →
-      advance 0 (125*q+r+1) 9 ≤ 1507 := by
+set_option maxRecDepth 1024 in
+set_option maxHeartbeats 2000000 in
+private theorem table : ∀ m : Fin 300, hits 135 0 (m.val+1) = true := by
   decide +kernel
 
-private lemma after_checkpoint :
-    ∀ x, x < 1507 → visit 9 (x+1) 126 = true := by
-  decide +kernel
+theorem reaches (n : ℕ) (hn : 0 < n) (le : n ≤ 300) : ∃ j, b n j = 1 := by
+  apply sound 135 n 0
+  have ok := table ⟨n-1, by omega⟩
+  change hits 135 0 (n-1+1) = true at ok
+  rw [Nat.sub_add_cancel hn] at ok
+  exact ok
 
-/-- The largest prefix guaranteed to hit one by OEIS index 136 ends at 11943.
-The endpoint 135 below uses the zero-based index of b. -/
-theorem sharpPrefix (N : ℕ) :
-    (∀ n, 0 < n → n ≤ N → ∃ j ≤ 135, b n j = 1) ↔ N ≤ 11943 := by
-  constructor
-  · intro h
-    by_contra too_large
-    obtain ⟨j, hj, one⟩ := h 11944 (by decide) (by omega)
-    have yes := (visit_iff 11944 0 135).mpr ⟨j, Nat.zero_le j, hj, one⟩
-    exact (show visit 0 11944 135 ≠ true by decide +kernel) yes
-  · intro h n positive_n hn
-    have bound : b n 9 ≤ 1507 := by
-      have check := checkpoint ((n-1)/125) (by omega) ((n-1)%125) (by omega) (by omega)
-      rw [show 125*((n-1)/125)+(n-1)%125+1 = b n 0 by rw [b]; omega,
-        advance_eq] at check
-      exact check
-    have pos := positive positive_n 9
-    have check := after_checkpoint (b n 9 - 1) (by omega)
-    rw [Nat.sub_add_cancel pos] at check
-    obtain ⟨j, _, hj, one⟩ := (visit_iff n 9 126).mp check
-    exact ⟨j, hj, one⟩
-
-end OMA.A091508Prefix
+end A091508Return
 
 theorem OMA.solution : OMA.R_oeis_a091508_R2_H1_R1_H1_R1.H1 := by
-  intro n hn bound _
-  obtain ⟨j, _, one⟩ := (OMA.A091508Prefix.sharpPrefix 300).mpr (by decide) n hn bound
-  exact ⟨1, by decide, fun N =>
-    ⟨j + 2*N, by omega, OMA.R_oeis_a091508_R2_H1_R1.even_returns one N⟩⟩
+  intro n hn le _
+  obtain ⟨j, hit⟩ := A091508Return.reaches n hn le
+  refine ⟨1, by decide, fun N => ⟨j + 2 * N, by omega, ?_⟩⟩
+  exact OMA.R_oeis_a091508_R2_H1_R1.even_returns hit N

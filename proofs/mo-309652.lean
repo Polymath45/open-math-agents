@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_309652
-import Mathlib
+-- Source: https://mathoverflow.net/questions/309652
+-- Source: https://mathoverflow.net/a/451973
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-309652.lean
 
 /-
 Proof of `OMA.S_mo_309652.main` (MathOverflow 309652): a finite dimensional algebra over the
@@ -11,9 +13,8 @@ Frobenius automorphism `x ↦ x ^ 2`. Let `A` be the `ZMod 2`-subalgebra of two 
 over `L` of the form `[[a, 0], [b, σ a]]`. Writing such a matrix as `(a, b)`, the product is
 `(a, b) (a', b') = (a a', b a' + σ(a) b')`. `A` is finite dimensional over `ZMod 2`.
 
-Step 2 (idempotents). If `(a, b)` is idempotent then `a ^ 2 = a`, so `a = 0` or `a = 1`, and
-then `b = 0` in both cases (`b = σ(0) b = 0`, resp. `b = b + b`). So the only nonzero idempotent,
-hence the only primitive idempotent, is `1`, and `1 A = A`.
+Step 2 (idempotents). The elements with first entry zero have square zero, and all
+others have a right inverse. So the only nonzero idempotent is one.
 
 Step 3 (weakly symmetric, lemma `OMA.P309652.key`). In the right module `M = 1 A` let `J` be the
 elements with `a = 0`. An element with `a ≠ 0` has a right inverse, so it generates `M`; a nonzero
@@ -44,25 +45,17 @@ theorem σ_ne_zero {a : L} (h : a ≠ 0) : σ a ≠ 0 := by
   rw [σ_apply]; exact pow_ne_zero 2 h
 
 theorem exists_moved : ∃ ω : L, σ ω ≠ ω := by
-  by_contra h
-  simp only [not_exists, not_not] at h
-  have h01 : ∀ x : L, x = 0 ∨ x = 1 := by
+  letI := Fintype.ofFinite L
+  by_contra! h
+  have h1 : Fintype.card L - 1 ∣ 1 := by
+    apply (FiniteField.forall_pow_eq_one_iff L 1).mp
     intro x
-    have hx := h x
-    rw [σ_apply, sq] at hx
-    have : x * (x - 1) = 0 := by rw [mul_sub, hx, mul_one, sub_self]
-    rcases mul_eq_zero.1 this with h0 | h1
-    · exact Or.inl h0
-    · exact Or.inr (sub_eq_zero.1 h1)
-  have hc : Nat.card L = 4 := by rw [GaloisField.card 2 2 (by norm_num)]; norm_num
-  have hs : Function.Surjective (fun b : Bool => if b then (1 : L) else 0) := by
-    intro x
-    rcases h01 x with rfl | rfl
-    · exact ⟨false, rfl⟩
-    · exact ⟨true, rfl⟩
-  have h2 := Nat.card_le_card_of_surjective _ hs
-  simp at h2
-  omega
+    rw [pow_one]
+    apply Units.ext
+    apply mul_left_cancel₀ x.ne_zero
+    simpa [σ_apply, sq] using h x
+  rw [← Nat.card_eq_fintype_card, GaloisField.card 2 2 (by decide)] at h1
+  norm_num at h1
 
 noncomputable def S : Subalgebra (ZMod 2) (Matrix (Fin 2) (Fin 2) L) where
   carrier := {x | x 0 1 = 0 ∧ x 1 1 = σ (x 0 0)}
@@ -136,32 +129,25 @@ theorem ε_ne_zero : ε ≠ 0 := by
 theorem eq_zero_of {x : A} (h1 : fst x = 0) (h2 : snd x = 0) : x = 0 :=
   ext' (by rw [h1, fst_zero]) (by rw [h2, snd_zero])
 
-/-- The only nonzero idempotent of `A` is `1`. -/
-theorem idem_eq_one {e : A} (he : IsIdempotentElem e) (h0 : e ≠ 0) : e = 1 := by
-  have h1 := congrArg fst he
-  have h2 := congrArg snd he
-  rw [fst_mul] at h1
-  rw [snd_mul] at h2
-  have ha : fst e * (fst e - 1) = 0 := by rw [mul_sub, h1, mul_one, sub_self]
-  rcases mul_eq_zero.1 ha with ha | ha
-  · rw [ha, map_zero, zero_mul, mul_zero, add_zero] at h2
-    exact absurd (eq_zero_of ha h2.symm) h0
-  · have ha' : fst e = 1 := sub_eq_zero.1 ha
-    rw [ha', map_one, mul_one, one_mul] at h2
-    have hb : snd e = 0 := by
-      have : snd e + snd e - snd e = snd e - snd e := by rw [h2]
-      simpa using this
-    exact ext' (by rw [ha', fst_one]) (by rw [hb, snd_one])
-
 /-- An element with nonzero first coordinate has a right inverse. -/
 theorem right_inv (x : A) (h : fst x ≠ 0) :
-    x * mk (fst x)⁻¹ (-(σ (fst x))⁻¹ * snd x * (fst x)⁻¹) = 1 := by
+    ∃ y : A, x * y = 1 := by
+  refine ⟨mk (fst x)⁻¹ (-(σ (fst x))⁻¹ * snd x * (fst x)⁻¹), ?_⟩
   have hσ := σ_ne_zero h
   apply ext'
   · rw [fst_mul, fst_mk, fst_one, mul_inv_cancel₀ h]
   · rw [snd_mul, fst_mk, snd_mk, snd_one]
     field_simp
     ring
+
+theorem idem_eq_one {e : A} (he : IsIdempotentElem e) (h0 : e ≠ 0) : e = 1 := by
+  by_cases h : fst e = 0
+  · have hs := congrArg snd he
+    simp [snd_mul, h] at hs
+    exact (h0 (eq_zero_of h hs.symm)).elim
+  obtain ⟨y, hy⟩ := right_inv e h
+  have hmul := congrArg (fun x : A => x * y) he
+  rwa [mul_assoc, hy, mul_one] at hmul
 
 /-- A module with a submodule `S` such that every element outside `S` generates the module and
 every nonzero element of `S` generates `S`, together with an endomorphism with range and kernel
@@ -267,10 +253,10 @@ theorem weaklySymmetric : IsWeaklySymmetric A := by
     simpa using this
   · intro x hx y
     rw [mem_J] at hx
-    refine ⟨MulOpposite.op (mk (fst (x : A))⁻¹ (-(σ (fst (x : A)))⁻¹ * snd (x : A) *
-      (fst (x : A))⁻¹) * (y : A)), ?_⟩
+    obtain ⟨z, hz⟩ := right_inv _ hx
+    refine ⟨MulOpposite.op (z * (y : A)), ?_⟩
     apply Subtype.ext
-    rw [coe_smul, MulOpposite.unop_op, ← mul_assoc, right_inv _ hx, one_mul]
+    rw [coe_smul, MulOpposite.unop_op, ← mul_assoc, hz, one_mul]
   · intro x hx hx0 y hy
     rw [mem_J] at hx hy
     have hs : snd (x : A) ≠ 0 := by
@@ -298,18 +284,12 @@ theorem weaklySymmetric : IsWeaklySymmetric A := by
       · rw [fst_mul, fst_ε, zero_mul, hm]
       · rw [snd_mul, fst_ε, snd_ε, fst_mk, snd_mk, map_zero, zero_mul, add_zero, one_mul]
   · ext m
-    rw [LinearMap.mem_ker, mem_J]
+    rw [LinearMap.mem_ker, mem_J, Subtype.ext_iff, coe_fε]
     constructor
     · intro hm
-      have := congrArg (fun z : M => snd (z : A)) hm
-      simp only [coe_fε, snd_mul, snd_ε, fst_ε, map_zero, zero_mul, add_zero, one_mul] at this
-      simpa [snd_zero] using this
+      simpa [snd_mul, fst_ε, snd_ε, snd_zero] using congrArg snd hm
     · intro hm
-      apply Subtype.ext
-      rw [coe_fε]
-      apply eq_zero_of
-      · rw [fst_mul, fst_ε, zero_mul]
-      · rw [snd_mul, snd_ε, fst_ε, hm, map_zero, zero_mul, add_zero, one_mul]
+      apply ext' <;> simp [fst_mul, snd_mul, fst_ε, snd_ε, fst_zero, snd_zero, hm]
 
 theorem not_symmetric : ¬ IsSymmetric (ZMod 2) A := by
   rintro ⟨φ, hφ⟩
@@ -334,14 +314,11 @@ theorem not_symmetric : ¬ IsSymmetric (ZMod 2) A := by
     rw [this, map_sub, h, sub_self]
   have hφε : φ ε = 0 := by
     ext a
+    have e : a * ε = mk 0 (snd (a * ε)) :=
+      ext' (by rw [fst_mul, fst_ε, mul_zero, fst_mk]) (snd_mk _ _).symm
     have h := hφ ε 1 1 a
-    simp only [mul_one, one_mul] at h
-    rw [h, ← hl, LinearMap.zero_apply]
-    have : a * ε = mk 0 (snd (a * ε)) := by
-      apply ext'
-      · rw [fst_mul, fst_ε, mul_zero, fst_mk]
-      · rw [snd_mk]
-    rw [this, hJ]
+    simp only [one_mul, mul_one] at h
+    rw [h, ← hl, e, hJ, LinearMap.zero_apply]
   exact ε_ne_zero (φ.injective (hφε.trans φ.map_zero.symm))
 
 end OMA.P309652
