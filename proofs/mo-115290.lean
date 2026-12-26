@@ -1,16 +1,9 @@
 import OMAStatements.S_mo_115290
-import Mathlib
 
-theorem OMA.solution : type_of% @OMA.S_mo_115290.main := by
-  constructor
-  · intro R _ _ _
-    refine ⟨ClassGroup.mk0, ClassGroup.mk0_surjective, ?_⟩
-    intro I J
-    constructor
-    · intro h
-      obtain ⟨x, y, hx, hy, hxy⟩ := (@ClassGroup.mk0_eq_mk0_iff R _ _ _ I J).mp h
-      exact ⟨x, y, hx, hy, hxy⟩
-    · rintro ⟨x, y, hx, hy, hxy⟩
-      exact (@ClassGroup.mk0_eq_mk0_iff R _ _ _ I J).mpr ⟨x, y, hx, hy, hxy⟩
-  · intro c
-    exact Subsingleton.elim c 1
+-- Source: https://mathoverflow.net/questions/115290 (Felipe Voloch's class group comment)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-115290.lean
+
+theorem OMA.solution : type_of% @OMA.S_mo_115290.main :=
+  ⟨fun _ _ _ _ => ⟨ClassGroup.mk0, ClassGroup.mk0_surjective,
+    fun _ _ => by simp only [ClassGroup.mk0_eq_mk0_iff, exists_prop]⟩,
+   fun _ => Subsingleton.elim _ _⟩

@@ -1,20 +1,17 @@
 import OMAStatements.S_mo_438645
-import Mathlib
+-- Credit: @Polymath45
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-438645.lean
 open OMA.S_mo_438645
-private theorem contract (C : J → J → J → ℝ) (p : I → ℝ) (i j : I) (c : J) : (∑ a, ∑ b, T p i a * T p j b * C c a b) = expanded C p i j c := by
-  fin_cases i <;> fin_cases j <;> simp [Fin.sum_univ_succ, T, expanded] <;> ring
 theorem OMA.solution : type_of% @OMA.S_mo_438645.main := by
   intro g hg dg p X
   dsimp only
-  let V := curvatureRep (weights g p) (christ g dg) p X
-  suffices h : (∃ v : I → ℝ, ∀ c, V c = ∑ i, v i * T p i c) ↔ V 0 - ∑ k : I, p k * V k.succ = 0 by
-    simpa [V, curvatureRep, contract] using h
-  constructor
-  · rintro ⟨v,h⟩
-    simp [h,T,mul_comm]
-  · intro h
-    refine ⟨fun i => V i.succ, ?_⟩
-    intro c
-    refine Fin.cases ?_ (fun j => ?_) c
-    · simpa [T,mul_comm] using sub_eq_zero.mp h
-    · simp [T]
+  have tangent (V : J → ℝ) : (∃ v : I → ℝ, ∀ c, V c = ∑ i, v i * T p i c) ↔
+      V 0 - ∑ k : I, p k * V k.succ = 0 := by
+    simp [Fin.forall_fin_succ, Fin.exists_fin_succ_pi, Fin.sum_univ_succ, T, mul_comm, sub_eq_zero]
+  rw [tangent]
+  generalize weights g p = w
+  generalize christ g dg = C
+  have h (i j : I) (c : J) :
+      (∑ a, ∑ b, T p i a * T p j b * C c a b) = expanded C p i j c := by
+    fin_cases i <;> fin_cases j <;> simp [Fin.sum_univ_succ, T, expanded] <;> ring
+  simp [curvatureRep, h]

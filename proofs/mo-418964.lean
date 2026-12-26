@@ -2,6 +2,7 @@ import OMAStatements.S_mo_418964
 
 -- Credit: @MonMothma1ABY
 -- Source: https://mathoverflow.net/questions/418964
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-418964.lean
 -- Original statement and first proof by @Kay0k1.
 -- See markvs's answer at https://mathoverflow.net/a/419473 for the subgroup description.
 
@@ -10,6 +11,7 @@ Use the left action of the full matrix group on itself. The four sectors
 include the boundary rays, so ping-pong works without constructing a
 subgroup action on vectors. For generation, a lexicographic descent
 handles the upper unitriangular case by the same elementary row moves.
+A single stability lemma checks all the row operations in this descent.
 -/
 
 open Matrix OMA.S_mo_418964
@@ -67,20 +69,21 @@ lemma free : Function.Injective wordMap := by
     norm_num [A,B]
     omega
 
+lemma stable (w : FreeGroup (Fin 2)) : ∀ y ∈ sanov, wordMap w * y ∈ sanov := by
+  induction w with
+  | C1 => simp
+  | mul a b ha hb =>
+    intro y hy
+    rw [map_mul, mul_assoc]
+    exact ha _ (hb y hy)
+  | of i | inv_of i _ =>
+    intro y hy
+    fin_cases i <;>
+      simp [wordMap, sanov, adjugate_fin_two,
+        Matrix.mul_apply, Fin.sum_univ_two] at hy ⊢ <;>
+      norm_num [A, B] <;> omega
+
 lemma inside : Set.range wordMap ⊆ sanov := by
-  have stable (w : FreeGroup (Fin 2)) : ∀ y ∈ sanov, wordMap w * y ∈ sanov := by
-    induction w with
-    | C1 => simp
-    | mul a b ha hb =>
-      intro y hy
-      rw [map_mul, mul_assoc]
-      exact ha _ (hb y hy)
-    | of i | inv_of i _ =>
-      intro y hy
-      fin_cases i <;>
-        simp [wordMap, sanov, adjugate_fin_two,
-          Matrix.mul_apply, Fin.sum_univ_two] at hy ⊢ <;>
-        norm_num [A, B] <;> omega
   rintro _ ⟨w, rfl⟩
   simpa using stable w 1 (by norm_num [sanov, Matrix.one_apply])
 
@@ -91,6 +94,9 @@ lemma generate (g : Mat) (hg : g ∈ sanov) : g ∈ wordMap.range := by
   have hb : B ∈ wordMap.range := ⟨FreeGroup.of 1, by simp [wordMap]⟩
   have aa := wordMap.range.inv_mem ha
   have bb := wordMap.range.inv_mem hb
+  have move {m : Mat} (h : m ∈ wordMap.range) : m*g ∈ sanov := by
+    obtain ⟨w,rfl⟩ := h
+    exact stable w g hg
   simp [sanov] at hg
   by_cases hc : g.1 1 0 = 0
   · have det := g.2
@@ -104,32 +110,14 @@ lemma generate (g : Mat) (hg : g ∈ sanov) : g ∈ wordMap.range := by
         fin_cases i <;> fin_cases j <;> simp [hx,hc,hz,det]
       exact e.symm ▸ wordMap.range.one_mem
     by_cases hp : 0 < g.1 0 1
-    · exact (wordMap.range.mul_mem_cancel_left aa).mp (generate _ (by
-        simp [sanov,adjugate_fin_two,Matrix.mul_apply,Fin.sum_univ_two]
-        norm_num [A]
-        omega))
-    · exact (wordMap.range.mul_mem_cancel_left ha).mp (generate _ (by
-        simp [sanov,Matrix.mul_apply,Fin.sum_univ_two]
-        norm_num [A]
-        omega))
+    · exact (wordMap.range.mul_mem_cancel_left aa).mp (generate _ (move aa))
+    · exact (wordMap.range.mul_mem_cancel_left ha).mp (generate _ (move ha))
   by_cases abs : (g.1 0 0).natAbs < (g.1 1 0).natAbs <;>
     by_cases sign : (0 < g.1 0 0 ↔ 0 < g.1 1 0)
-  · refine (wordMap.range.mul_mem_cancel_left bb).mp (generate _ ?_)
-    simp [sanov,adjugate_fin_two,Matrix.mul_apply,Fin.sum_univ_two]
-    norm_num [B]
-    omega
-  · refine (wordMap.range.mul_mem_cancel_left hb).mp (generate _ ?_)
-    simp [sanov,Matrix.mul_apply,Fin.sum_univ_two]
-    norm_num [B]
-    omega
-  · refine (wordMap.range.mul_mem_cancel_left aa).mp (generate _ ?_)
-    simp [sanov,adjugate_fin_two,Matrix.mul_apply,Fin.sum_univ_two]
-    norm_num [A]
-    omega
-  · refine (wordMap.range.mul_mem_cancel_left ha).mp (generate _ ?_)
-    simp [sanov,Matrix.mul_apply,Fin.sum_univ_two]
-    norm_num [A]
-    omega
+  · exact (wordMap.range.mul_mem_cancel_left bb).mp (generate _ (move bb))
+  · exact (wordMap.range.mul_mem_cancel_left hb).mp (generate _ (move hb))
+  · exact (wordMap.range.mul_mem_cancel_left aa).mp (generate _ (move aa))
+  · exact (wordMap.range.mul_mem_cancel_left ha).mp (generate _ (move ha))
 termination_by ((g.1 0 0).natAbs + (g.1 1 0).natAbs, (g.1 0 1).natAbs)
 decreasing_by
   all_goals

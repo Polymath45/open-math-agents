@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_252331
-
+-- Credit: @Polymath45
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-252331.lean
 open OMA.S_mo_252331
 
 theorem OMA.solution : type_of% @OMA.S_mo_252331.main := by
@@ -9,18 +10,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_252331.main := by
     LinearMap.ext fun ⟨_, f, hf⟩ => Subtype.ext <| by
       subst hf; change Y (Y f) = (3 : K) • Y f
       funext ⟨i, j, k⟩; simp [Y, young]; ring
-  have htrace : LinearMap.trace K _ Y = (3 : K) * Module.finrank K Y.range := by
-    change LinearMap.trace K _ (Y.range.subtype.comp Y.rangeRestrict) = _
-    rw [LinearMap.trace_comp_comm', hcomp, map_smul, LinearMap.trace_id, smul_eq_mul]
-  rw [LinearMap.trace_eq_matrix_trace K (Pi.basisFun K _) Y] at htrace
-  have htr : Matrix.trace (LinearMap.toMatrix (Pi.basisFun K _) (Pi.basisFun K _) Y) = (n : K) ^ 3 - n := by
-    simp only [Matrix.trace, Matrix.diag, Fintype.sum_prod_type, LinearMap.toMatrix_apply,
-      Pi.basisFun_repr, Pi.basisFun_apply, Y, young, LinearMap.coe_mk, AddHom.coe_mk,
-      Pi.single_apply, Prod.mk.injEq, Finset.sum_add_distrib, Finset.sum_sub_distrib]
-    simp [show ∀ i j k : Fin n, (j = i ∧ k = j ∧ i = k) ↔ j = i ∧ k = i by grind, ite_and, eq_comm]
-    ring
+  have t := LinearMap.trace_comp_comm' Y.rangeRestrict Y.range.subtype
+  rw [hcomp, map_smul, LinearMap.trace_id, smul_eq_mul] at t
+  change LinearMap.trace K _ Y = _ at t
+  rw [LinearMap.trace_eq_matrix_trace K (Pi.basisFun K _) Y] at t
+  simp only [Matrix.trace, Matrix.diag, Fintype.sum_prod_type, LinearMap.toMatrix_apply,
+    Pi.basisFun_repr, Pi.basisFun_apply, Y, young, LinearMap.coe_mk, AddHom.coe_mk,
+    Pi.single_apply, Prod.mk.injEq, Finset.sum_add_distrib, Finset.sum_sub_distrib] at t
+  simp [ite_and, eq_comm] at t
+  change (n : K) * (n * n) - n = 3 * Module.finrank K Y.range at t
   have ha : 3 * Module.finrank K (young K n).range + n = n ^ 3 := by
-    exact_mod_cast (by linear_combination -htrace + htr : (3 * Module.finrank K Y.range + n : K) = n ^ 3)
+    exact_mod_cast (by linear_combination -t : (3 * Module.finrank K Y.range + n : K) = n ^ 3)
   cases n with
   | zero => omega
   | succ m =>

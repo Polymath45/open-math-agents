@@ -7,6 +7,15 @@ import Mathlib.Topology.Algebra.ProperAction.Basic
 import Mathlib.Topology.Metrizable.Urysohn
 import Mathlib.Topology.UrysohnsLemma
 
+-- Source: https://mathoverflow.net/questions/453962
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/3abcae46976a5e0b4d91ca7bfbe47e00a9ec260b/proofs/mo-453962.lean
+/-!
+A positive limiting average forces a visit to any prescribed nonempty
+open set in every sufficiently late interval (T, cT), for each c > 1.
+Pick c near 1. By continuity, a visit near one lattice prevents a visit
+near another lattice during the next such interval.
+-/
+
 open Filter MeasureTheory Set Topology
 open scoped MatrixGroups
 
@@ -75,40 +84,57 @@ private theorem continuousOn_powerDiagonal (a : ℝ) :
   · exact he
   · exact he.inv₀ (fun t _ => (Real.exp_pos (Real.log t * a)).ne')
 
-private theorem orbit_intervalIntegrable (a : ℝ) (x : LatticeSpace)
-    (f : C(LatticeSpace, ℝ)) (hf : ∀ y, f y ∈ Icc (0 : ℝ) 1)
-    {u v : ℝ} (hu : 0 ≤ u) (huv : u ≤ v) :
-    IntervalIntegrable (fun t => f (powerDiagonal a t • x)) volume u v := by
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le huv]
-  have hc : ContinuousOn (fun t => f (powerDiagonal a t • x)) (Ioi 0) :=
-    f.continuous.comp_continuousOn ((continuousOn_powerDiagonal a).smul continuousOn_const)
-  refine IntegrableOn.of_bound (measure_Ioc_lt_top) ?_ 1 (Eventually.of_forall fun t => ?_)
-  · exact (hc.mono (fun t ht => hu.trans_lt ht.1)).aestronglyMeasurable measurableSet_Ioc
-  · rw [Real.norm_eq_abs, abs_of_nonneg (hf _).1]
-    exact (hf _).2
+private theorem positive_window (F : ℝ → ℝ) {c m : ℝ} (hc : 1 < c) (hm : 0 < m)
+    (hv : Tendsto (fun T : ℝ => (∫ t in 0..T, F t) / T) atTop (𝓝 m)) :
+    ∀ᶠ T : ℝ in atTop, ∃ t ∈ Ioo T (c * T), F t ≠ 0 := by
+  have hcpos := zero_lt_one.trans hc
+  let A (T : ℝ) := (∫ t in 0..T, F t) / T
+  have hA : Tendsto A atTop (𝓝 m) := hv
+  have scale : Tendsto (fun T : ℝ => c * T) atTop atTop := tendsto_id.const_mul_atTop hcpos
+  have hB : Tendsto (fun T : ℝ => c * A (c * T) - A T) atTop (𝓝 (c * m - m)) :=
+    (tendsto_const_nhds.mul (hA.comp scale)).sub hA
+  have hpos : 0 < c * m - m := by
+    rw [← sub_one_mul]
+    exact mul_pos (sub_pos.mpr hc) hm
+  -- Positive averages also certify eventual interval integrability.
+  have hi : ∀ᶠ T : ℝ in atTop, IntervalIntegrable F volume 0 T := by
+    filter_upwards [hA.eventually_const_lt hm] with T hT
+    by_contra bad
+    simp [A, intervalIntegral.integral_undef bad] at hT
+  filter_upwards [eventually_gt_atTop 0, hi, scale.eventually hi, hB.eventually_const_lt hpos]
+    with T hT h0T h0cT hB'
+  by_contra! miss
+  have hz' : (∫ t in T..c * T, F t) = 0 := by
+    rw [← intervalIntegral.integral_zero (a := T) (b := c * T) (μ := volume) (E := ℝ)]
+    refine intervalIntegral.integral_congr_Ioo_of_le (le_mul_of_one_le_left hT.le hc.le)
+      (fun t ht => ?_)
+    exact miss t ht
+  have eq := intervalIntegral.integral_add_adjacent_intervals h0T (h0T.symm.trans h0cT)
+  rw [hz', add_zero] at eq
+  have gap : c * A (c * T) - A T = 0 := by
+    dsimp [A]
+    rw [← eq, ← mul_div_assoc, mul_div_mul_left _ _ hcpos.ne', sub_self]
+  exact (ne_of_gt hB') gap
 
-private theorem exists_late_visit (a : ℝ) (x : LatticeSpace)
-    (g : C(LatticeSpace, ℝ)) (hg : ∀ y, g y ∈ Icc (0 : ℝ) 1) {m : ℝ} (hm : 0 < m)
-    (hlim : Tendsto (fun T : ℝ => (∫ t in 0..T, g (powerDiagonal a t • x)) / T)
-      atTop (𝓝 m)) (L : ℝ) (hL : 0 ≤ L) :
-    ∃ T ≥ L, g (powerDiagonal a T • x) ≠ 0 := by
-  by_contra! h
-  let G : ℝ → ℝ := fun t => g (powerDiagonal a t • x)
-  have hconstant : ∀ᶠ T in atTop, (∫ t in 0..T, G t) = ∫ t in 0..L, G t := by
-    filter_upwards [eventually_ge_atTop L] with T hT
-    have hzero : (∫ t in L..T, G t) = 0 := by
-      rw [← intervalIntegral.integral_zero (a := L) (b := T) (μ := volume) (E := ℝ)]
-      exact intervalIntegral.integral_congr_Ioo_of_le hT (fun t ht => h t ht.1.le)
-    have hsplit : (∫ t in 0..L, G t) + (∫ t in L..T, G t) = ∫ t in 0..T, G t :=
-      intervalIntegral.integral_add_adjacent_intervals
-        (orbit_intervalIntegrable a x g hg le_rfl hL)
-        (orbit_intervalIntegrable a x g hg hL hT)
-    rw [hzero, add_zero] at hsplit
-    exact hsplit.symm
-  have hvanishes : Tendsto (fun T : ℝ => (∫ t in 0..T, G t) / T) atTop (𝓝 0) := by
-    apply (tendsto_const_nhds.div_atTop tendsto_id).congr'
-    exact hconstant.mono fun T hT => congrArg (· / T) hT.symm
-  exact hm.ne' (tendsto_nhds_unique hlim hvanishes)
+private theorem nearby (a : ℝ) {z : LatticeSpace} {V : Set LatticeSpace}
+    (hV : IsOpen V) (hz : z ∈ V) :
+    ∃ c : ℝ, 1 < c ∧ ∃ W : Set LatticeSpace, IsOpen W ∧ z ∈ W ∧
+      ∀ r ∈ Ico 1 c, ∀ w ∈ W, powerDiagonal a r • w ∈ V := by
+  have near : (fun p : RealSL2 × LatticeSpace => p.1 • p.2) ⁻¹' V ∈
+      𝓝 ((1 : RealSL2), z) := by
+    apply (hV.preimage continuous_smul).mem_nhds
+    change (1 : RealSL2) • z ∈ V
+    rwa [one_smul]
+  obtain ⟨N, W, hN, h1, hW, hzW, hNW⟩ := mem_nhds_prod_iff'.mp near
+  have ht : powerDiagonal a ⁻¹' N ∈ 𝓝 (1 : ℝ) := by
+    have h := (continuousOn_powerDiagonal a 1 (mem_Ioi.mpr zero_lt_one)).continuousAt
+      (Ioi_mem_nhds zero_lt_one)
+    apply h.preimage_mem_nhds
+    rw [powerDiagonal_one]
+    exact hN.mem_nhds h1
+  obtain ⟨c, hc, hsmall⟩ := exists_Ico_subset_of_mem_nhds ht (exists_gt 1)
+  refine ⟨c, hc, W, hW, hzW, fun r hr w hw => ?_⟩
+  exact hNW (show (powerDiagonal a r, w) ∈ N ×ˢ W from ⟨hsmall hr, hw⟩)
 
 private theorem no_pointwise_equidistribution (μ : Measure LatticeSpace)
     [IsProbabilityMeasure μ] [SMulInvariantMeasure RealSL2 LatticeSpace μ]
@@ -122,99 +148,32 @@ private theorem no_pointwise_equidistribution (μ : Measure LatticeSpace)
       (measure_isOpen_pos_of_smulInvariant_of_ne_zero RealSL2 (NeZero.ne μ) hU hne).ne'⟩
   obtain ⟨y, z, hyz⟩ := distinct_lattices
   obtain ⟨U, V, hU, hV, hy, hz, hUV⟩ := t2_separation hyz
-  obtain ⟨f, hf_one, hf_comp, hf_U, hf_range⟩ :=
-    exists_continuousMap_one_of_isCompact_subset_isOpen (isCompact_singleton (x := y))
-      hU (singleton_subset_iff.mpr hy)
-  obtain ⟨g, hg_one, hg_comp, hg_V, hg_range⟩ :=
-    exists_continuousMap_one_of_isCompact_subset_isOpen (isCompact_singleton (x := z))
-      hV (singleton_subset_iff.mpr hz)
-  have hf_pos : 0 < ∫ w, f w ∂μ := by
-    apply integral_pos_of_integrable_nonneg_nonzero (x := y) f.continuous
-      (f.continuous.integrable_of_hasCompactSupport hf_comp) (fun w => (hf_range w).1)
-    have hyf : f y = 1 := hf_one (mem_singleton y)
-    rw [hyf]
-    exact one_ne_zero
-  have hg_pos : 0 < ∫ w, g w ∂μ := by
-    apply integral_pos_of_integrable_nonneg_nonzero (x := z) g.continuous
-      (g.continuous.integrable_of_hasCompactSupport hg_comp) (fun w => (hg_range w).1)
-    have hzg : g z = 1 := hg_one (mem_singleton z)
-    rw [hzg]
-    exact one_ne_zero
+  obtain ⟨c, hc, W, hW, hzW, hNW⟩ := nearby a hV hz
+  have visits {P : Set LatticeSpace} (hP : IsOpen P) {w : LatticeSpace} (hw : w ∈ P) :
+      ∀ᶠ T : ℝ in atTop, ∃ t ∈ Ioo T (c * T), powerDiagonal a t • x ∈ P := by
+    obtain ⟨f, h1f, hfc, hfP, hfr⟩ :=
+      exists_continuousMap_one_of_isCompact_subset_isOpen (isCompact_singleton (x := w))
+        hP (singleton_subset_iff.mpr hw)
+    let m := ∫ w, f w ∂μ
+    have hm : 0 < m := by
+      apply integral_pos_of_integrable_nonneg_nonzero (x := w) f.continuous
+        (f.continuous.integrable_of_hasCompactSupport hfc) (fun y => (hfr y).1)
+      exact (h1f (mem_singleton w)).trans_ne one_ne_zero
+    filter_upwards [positive_window (fun t => f (powerDiagonal a t • x)) hc hm (hlim f hfc)]
+      with T h
+    obtain ⟨t, ht, hft⟩ := h
+    exact ⟨t, ht, hfP (subset_tsupport f hft)⟩
 
-  -- Continuity of the action gives one identity neighborhood for the whole support of g.
-  let W : Set (RealSL2 × LatticeSpace) :=
-    (fun p : RealSL2 × LatticeSpace => p.1 • p.2) ⁻¹' (tsupport f)ᶜ
-  have hW : IsOpen W := (isClosed_tsupport f).isOpen_compl.preimage continuous_smul
-  have hsub : ({1} : Set RealSL2) ×ˢ tsupport g ⊆ W := by
-    intro p hp
-    have h1 : p.1 = 1 := hp.1
-    change p.1 • p.2 ∉ tsupport f
-    rw [h1, one_smul]
-    exact fun hpf => Set.disjoint_left.mp hUV (hf_U hpf) (hg_V hp.2)
-  obtain ⟨N, P, hN, _, h1N, hsP, hNP⟩ :=
-    generalized_tube_lemma isCompact_singleton hg_comp hW hsub
-  have hnear : (powerDiagonal a) ⁻¹' N ∈ 𝓝 (1 : ℝ) := by
-    have h1 : (1 : ℝ) ∈ Ioi 0 := mem_Ioi.mpr zero_lt_one
-    have hc := (continuousOn_powerDiagonal a 1 h1).continuousAt
-      (Ioi_mem_nhds zero_lt_one)
-    apply hc.preimage_mem_nhds
-    rw [powerDiagonal_one]
-    exact hN.mem_nhds (h1N (mem_singleton 1))
-  obtain ⟨ε, hε, hεN⟩ := Metric.mem_nhds_iff.mp hnear
-  let c : ℝ := 1 + ε / 2
-  have hc : 1 < c := lt_add_of_pos_right 1 (half_pos hε)
-  have hcpos : 0 < c := zero_lt_one.trans hc
-  have hwindow (T : ℝ) (hT : 0 < T) (hgT : g (powerDiagonal a T • x) ≠ 0) :
-      (∫ t in T..c * T, f (powerDiagonal a t • x)) = 0 := by
-    have hTc : T ≤ c * T := le_mul_of_one_le_left hT.le hc.le
-    rw [← intervalIntegral.integral_zero (a := T) (b := c * T) (μ := volume) (E := ℝ)]
-    apply intervalIntegral.integral_congr_Ioo_of_le hTc
-    intro t ht
-    have hratio : t / T ∈ Metric.ball (1 : ℝ) ε := by
-      rw [Metric.mem_ball, Real.dist_eq, abs_of_nonneg]
-      · have hlt : t / T < c := (div_lt_iff₀ hT).mpr ht.2
-        have hhalf : t / T - 1 < ε / 2 := by
-          apply (sub_lt_iff_lt_add).2
-          simpa only [c, add_comm] using hlt
-        exact hhalf.trans (half_lt_self hε)
-      · exact sub_nonneg.mpr ((le_div_iff₀ hT).mpr (by simpa using ht.1.le))
-    have hmul :
-        powerDiagonal a t • x = powerDiagonal a (t / T) • (powerDiagonal a T • x) := by
-      rw [← mul_smul, ← powerDiagonal_mul a (div_pos (hT.trans ht.1) hT) hT,
-        div_mul_cancel₀ _ hT.ne']
-    have hp : (powerDiagonal a (t / T), powerDiagonal a T • x) ∈ N ×ˢ P :=
-      ⟨hεN hratio, hsP (subset_tsupport _ hgT)⟩
-    have hns : powerDiagonal a (t / T) • (powerDiagonal a T • x) ∉ tsupport f :=
-      hNP hp
-    change f (powerDiagonal a t • x) = 0
-    rw [hmul]
-    exact image_eq_zero_of_notMem_tsupport hns
-
-  let A : ℝ → ℝ := fun T => (∫ t in 0..T, f (powerDiagonal a t • x)) / T
-  let m : ℝ := ∫ w, f w ∂μ
-  have hA : Tendsto A atTop (𝓝 m) := hlim f hf_comp
-  have hscale : Tendsto (fun T : ℝ => c * T) atTop atTop :=
-    tendsto_id.const_mul_atTop hcpos
-  have hB : Tendsto (fun T : ℝ => c * A (c * T) - A T) atTop (𝓝 (c * m - m)) :=
-    (tendsto_const_nhds.mul (hA.comp hscale)).sub hA
-  have hB_pos : 0 < c * m - m := by
-    rw [← sub_one_mul]
-    exact mul_pos (sub_pos.mpr hc) hf_pos
-  obtain ⟨L, hL⟩ := eventually_atTop.mp (hB.eventually_const_lt hB_pos)
-  obtain ⟨T, hT, hgT⟩ :=
-    exists_late_visit a x g hg_range hg_pos (hlim g hg_comp) (max 1 L)
-      (zero_le_one.trans (le_max_left 1 L))
-  have hTL : L ≤ T := (le_max_right 1 L).trans hT
-  have hTpos : 0 < T := zero_lt_one.trans_le ((le_max_left 1 L).trans hT)
-  have hTc : T ≤ c * T := le_mul_of_one_le_left hTpos.le hc.le
-  have hsplit := intervalIntegral.integral_add_adjacent_intervals
-    (orbit_intervalIntegrable a x f hf_range le_rfl hTpos.le)
-    (orbit_intervalIntegrable a x f hf_range hTpos.le hTc)
-  rw [hwindow T hTpos hgT, add_zero] at hsplit
-  have hBzero : c * A (c * T) - A T = 0 := by
-    dsimp [A]
-    rw [← hsplit, ← mul_div_assoc, mul_div_mul_left _ _ hcpos.ne', sub_self]
-  simpa [hBzero] using hL T hTL
+  obtain ⟨L, hL⟩ := eventually_atTop.mp (visits hU hy)
+  obtain ⟨T, hT, s, hs, hsW⟩ := ((eventually_gt_atTop (max L 0)).and (visits hW hzW)).exists
+  obtain ⟨t, ht, htU⟩ := hL s ((le_max_left _ _).trans (hT.trans hs.1).le)
+  have spos := (le_max_right _ _).trans_lt (hT.trans hs.1)
+  have hr : t / s ∈ Ico 1 c :=
+    ⟨(le_div_iff₀ spos).mpr (by simpa using ht.1.le), (div_lt_iff₀ spos).mpr ht.2⟩
+  have htV := hNW _ hr _ hsW
+  rw [← mul_smul, ← powerDiagonal_mul a (div_pos (spos.trans ht.1) spos) spos,
+    div_mul_cancel₀ _ spos.ne'] at htV
+  exact Set.disjoint_left.mp hUV htU htV
 
 end OMA.S_mo_453962
 

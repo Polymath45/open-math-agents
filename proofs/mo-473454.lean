@@ -1,5 +1,8 @@
 import OMAStatements.S_mo_473454
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/363570 (MonMothma1ABY)
+-- We combine the representation and evaluation inductions.
+
 /-!
 The degree-one generators suffice. Compare the two sums giving 9 in
 Jaume Gotanegra's answer https://mathoverflow.net/a/514872 and then use
@@ -33,30 +36,6 @@ private lemma transfer {y : ℕ → ℂ} (hy : ∀ f ∈ Ideal.span K, eval y f 
     rcases ternary S m with a|a <;> rcases ternary T m with b|b <;> simp [a,b]
   simpa [sub_eq_zero] using hy _ (Ideal.subset_span he)
 
-private lemma represent (w : ℕ → ℕ) (hw : w 0 = 1)
-    (hp : ∀ p : ℕ, p.Prime → ∃ i, w i = p) (n : ℕ) :
-    ∃ S : Finset ℕ, ∑ i ∈ S, w i = n ∧
-      ∀ i ∈ S, w i ≤ n ∧ (2 < n → Odd n → w i < n) := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases h : n ≤ 1
-    · interval_cases n
-      · exact ⟨∅,by simp⟩
-      · exact ⟨{0},by simp [hw]⟩
-    obtain ⟨p,prime,hlo,hhi⟩ := Nat.exists_prime_lt_and_le_two_mul (n/2) (by omega)
-    obtain ⟨j,hj⟩ := hp p prime
-    obtain ⟨S,hs,hm⟩ := ih (n-p) (by omega)
-    have hn : j ∉ S := by
-      intro he
-      have := (hm j he).1
-      omega
-    refine ⟨insert j S,by rw [sum_insert hn,hj,hs]; omega,?_⟩
-    intro i hi
-    rcases mem_insert.mp hi with rfl | h'
-    · exact ⟨by omega,fun _ ⟨m, hm'⟩ => by omega⟩
-    · have := (hm i h').1
-      exact ⟨by omega,fun _ _ => by omega⟩
-
 theorem OMA.solution : type_of% @OMA.S_mo_473454.main := by
   ext y
   change (y 0 = 1 ∧ ∀ f ∈ Ideal.span K, eval y f = 0) ↔ y = primePoint
@@ -69,26 +48,30 @@ theorem OMA.solution : type_of% @OMA.S_mo_473454.main := by
     have h2 : y 1 = 2 := by linear_combination h7 - h9 - h3
     let w (i : ℕ) := if i = 0 then 1 else Nat.nth Nat.Prime (i-1)
     have hw (i : ℕ) : primePoint i = (w i : ℂ) := by simp [primePoint,w, apply_ite Nat.cast]
-    have cover (p : ℕ) (hp : p.Prime) : ∃ i, w i = p :=
-      ⟨Nat.count Nat.Prime p + 1,by simp [w,Nat.nth_count hp]⟩
+    have rep (n : ℕ) : ∃ S : Finset ℕ, (∑ i ∈ S, w i) = n ∧ ∑ i ∈ S, y i = n := by
+      induction n using Nat.strong_induction_on with
+      | h n ih =>
+        by_cases hn : n ≤ 2
+        · interval_cases n
+          · exact ⟨∅,by simp⟩
+          · exact ⟨{0},by simp [w,h0]⟩
+          · exact ⟨{1},by norm_num [w,h2]⟩
+        obtain ⟨p,hp,hl,hu⟩ := Nat.exists_prime_lt_and_le_two_mul (n/2) (by omega)
+        have pt : p < n := by have := hp.eq_two_or_odd; omega
+        let j := Nat.count Nat.Prime p + 1
+        have hj : w j = p := by simp [w,j,Nat.nth_count hp]
+        obtain ⟨T,ht,et⟩ := ih p pt
+        have hyj : y j = p := by
+          simpa [et] using transfer hy {j} T (by simp [hw,← Nat.cast_sum,ht,hj])
+        obtain ⟨S,hs,es⟩ := ih (n-p) (by omega)
+        have hj' : j ∉ S := fun h => by
+          have := single_le_sum (f := w) (fun _ _ => Nat.zero_le _) h
+          omega
+        refine ⟨insert j S, ?_, ?_⟩ <;> simp [sum_insert hj',hj,hs,hyj,es,← Nat.cast_add,
+          Nat.add_sub_of_le pt.le]
     funext i
-    induction i using (measure w).wf.induction with
-    | h i ih =>
-      by_cases hi : i = 0
-      · simp [hi,primePoint,h0]
-      have hp : (w i).Prime := by simp [w,hi]
-      by_cases hx : w i = 2
-      · have he := transfer hy {i} {1} (by rw [sum_singleton,sum_singleton,hw,hx]; norm_num [primePoint])
-        simpa [hw,hx,h2] using he
-      obtain ⟨S,hs,hb⟩ := represent w rfl cover (w i)
-      have he := transfer hy {i} S (by simp [hw,← Nat.cast_sum,hs])
-      rw [sum_singleton] at he
-      rw [he]
-      calc
-        _ = ∑ j ∈ S, primePoint j := by
-          refine sum_congr rfl fun j hj => ih j ?_
-          exact (hb j hj).2 (lt_of_le_of_ne hp.two_le (Ne.symm hx)) (hp.odd_of_ne_two hx)
-        _ = _ := by simp [hw,← Nat.cast_sum,hs]
+    obtain ⟨S,hs,es⟩ := rep (w i)
+    simpa [hw,es] using transfer hy {i} S (by simp [hw,← Nat.cast_sum,hs])
   · rintro rfl
     refine ⟨by simp [primePoint], fun f hf => ?_⟩
     have h : Ideal.span K ≤ RingHom.ker (eval primePoint) :=

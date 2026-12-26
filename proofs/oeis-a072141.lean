@@ -2,11 +2,17 @@ import OMAStatements.S_oeis_a072141
 
 -- Credit: @MonMothma1ABY
 -- Source: https://oeis.org/A072141
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/364560
 -- Statement by @retiredrats. First Lean proof by @QYshen-0521 (#171832).
 -- Adapted from @vavo (#194296), including the column encoding and borrow states.
 
 /-!
-A stronger digit lemma allows every column, including the first, to have
+We keep the finite table from #364560. The three cyclic inequalities
+force the decimal widths to coincide, while each borrow update advances
+the coordinate index modulo three. This avoids separate rewrites for
+the last coordinate in each cycle.
+
+The digit lemma allows every column, including the first, to have
 leading zeros. Add the initial zero-borrow state to the invariant. An
 accepted transition ending with matching borrows can only have started
 with matching borrows, and both output digits vanish. Thus the same
@@ -65,14 +71,11 @@ private theorem terminal : ∀ s a, live s a a = true → a = noBits := by decid
 
 private def scalar (d : Col) (i : Fin 3) : ℤ := ((d i).val : ℤ)
 private theorem scalar_bounds (d : Col) (i : Fin 3) : 0 ≤ scalar d i ∧ scalar d i < 10 := by
-  have h := (d i).isLt
-  simp only [scalar]
-  omega
+  exact ⟨by simp [scalar], by unfold scalar; exact_mod_cast (d i).isLt⟩
 
 private theorem val_bounds (l : List Col) (i : Fin 3) : 0 ≤ val l i ∧ val l i < weight l := by
   have h := Nat.ofDigits_lt_base_pow_length (b := 10) (l := l.map (fun d => (d i).val))
-    (by decide) (by simp only [List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂];
-                    exact fun d _ => (d i).isLt)
+    (by decide) (by rintro _ hd; obtain ⟨d, _, rfl⟩ := List.mem_map.mp hd; exact (d i).isLt)
   simp only [List.length_map] at h
   refine ⟨by simp [val], ?_⟩
   dsimp [val, weight]
@@ -123,26 +126,23 @@ private theorem one_column (lo hi : Col) (l : List Col) (s a z : Bits) (i : Fin 
     ∃ A Z : Bool, scalar lo (i+1) = -d - bit (atBit a i) + 10*bit A ∧
       scalar hi (i+1) = d - bit Z + 10*bit (atBit z i) ∧
       val l (i+1) = t - bit A + weight l * bit Z := by
-  dsimp only
-  let b := atBit s i
-  let d := signed b (scalar hi i - scalar lo i)
-  let t := signed b (val l i - val l.reverse i)
+  intro d t
   have hlo := scalar_bounds lo i
   have hhi := scalar_bounds hi i
   have hv := val_bounds l i
   have hr := val_bounds l.reverse i
   have wr : weight l.reverse = weight l := by simp [weight]
   rw [wr] at hr
-  have hd : -9 ≤ d ∧ d ≤ 9 := by dsimp [d]; cases b <;> simp [signed] <;> omega
-  have ht : -weight l < t ∧ t < weight l := by dsimp [t]; cases b <;> simp [signed] <;> omega
+  have hd : -9 ≤ d ∧ d ≤ 9 := by dsimp [d]; cases atBit s i <;> simp [signed] <;> omega
+  have ht : -weight l < t ∧ t < weight l := by dsimp [t]; cases atBit s i <;> simp [signed] <;> omega
   apply split_blocks (atBit a i) (atBit z i) (weight_pos l) hd ht (val_bounds l (i+1))
     (scalar_bounds lo (i+1))
   have he := eqn i
   rw [reverse_wrap, val_wrap, val_wrap, val_wrap, weight_wrap, wr] at he
   rw [he]
-  change signed b _ - _ + _ = -d - _ + _
+  change signed (atBit s i) _ - _ + _ = -d - _ + _
   dsimp only [d, t]
-  cases b <;> simp [signed] <;> ring
+  cases atBit s i <;> simp [signed] <;> ring
 
 private theorem peel (lo hi : Col) (l : List Col) (s a z : Bits)
     (eqn : Eqns (lo :: (l ++ [hi])) s a z) (ha : live s a z = true) :
@@ -156,7 +156,8 @@ private theorem peel (lo hi : Col) (l : List Col) (s a z : Bits)
     simpa only [low, A', at_pack, d] using (hlow i).symm
   have hang (i : Fin 3) : high z Z' i (d i) = scalar hi (i+1) := by
     simpa only [high, Z', at_pack, d] using (hhigh i).symm
-  have nx (i : Fin 3) : advance s a z A' Z' i (d i) = d (i+1) := by
+  have nx (i j : Fin 3) (e : i+1 = j) : advance s a z A' Z' i (d i) = d j := by
+    subst j
     simp only [advance, hang, lang, d]
   have ok (i : Fin 3) : digitOK a z A' Z' i (d i) = true := by
     simp only [digitOK, lang, hang, decide_eq_true_eq]
@@ -169,22 +170,15 @@ private theorem peel (lo hi : Col) (l : List Col) (s a z : Bits)
   have hx : (x.val : ℤ) - 9 = d 0 := by dsimp [x]; omega
   have e : edge s a z A' Z' x = true := by
     unfold edge
-    simp only [hx]
-    have n0 : advance s a z A' Z' 0 (d 0) = d 1 := nx 0
-    have n1 : advance s a z A' Z' 1 (d 1) = d 2 := nx 1
-    have n2 : advance s a z A' Z' 2 (d 2) = d 0 := nx 2
-    simp only [n0,n1,n2,ok,decide_true,Bool.and_self]
+    simp only [hx, nx 0 1 rfl, nx 1 2 rfl, nx 2 0 rfl, ok, decide_true, Bool.and_self]
   obtain ⟨state,back⟩ := table s a z ha A' Z' x e
   rw [hx, lang, hang] at back
   refine ⟨A', Z', ?_, state, back⟩
   intro i
   simpa only [A', Z', at_pack] using hmid i
 
-private theorem pack_at (b : Bits) : pack (atBit b) = b := by
-  rcases b with ⟨x,y,z⟩; rfl
-
-private theorem equal_bits {a z : Bits} (h : ∀ i, atBit a i = atBit z i) : a = z := by
-  rw [← pack_at a, ← pack_at z]; congr 1; funext i; exact h i
+private theorem equal_bits {a z : Bits} (h : ∀ i, atBit a i = atBit z i) : a = z :=
+  Prod.ext (h 0) (Prod.ext (h 1) (h 2))
 
 private theorem center (l : List Col) (s a z : Bits) (h : Eqns l s a z)
     (pal : l.reverse = l) : a = z := by
@@ -231,18 +225,11 @@ private theorem vanishes (q : Fin 3 → ℕ) (hc : ∀ i, q (i+1) = step (q i)) 
   let w := (Nat.digits 10 (q 0)).length
   have hle (i : Fin 3) : (Nat.digits 10 (q (i+1))).length ≤ (Nat.digits 10 (q i)).length :=
     hc i ▸ step_width (q i)
-  have le₀ := hle 0
-  have le₁ := hle 1
-  have le₂ := hle 2
-  change (Nat.digits 10 (q 1)).length ≤ (Nat.digits 10 (q 0)).length at le₀
-  change (Nat.digits 10 (q 2)).length ≤ (Nat.digits 10 (q 1)).length at le₁
-  change (Nat.digits 10 (q 0)).length ≤ (Nat.digits 10 (q 2)).length at le₂
   have hw (i : Fin 3) : (Nat.digits 10 (q i)).length = w := by
-    unfold w
     fin_cases i
     · rfl
-    · exact le_antisymm le₀ (le₂.trans le₁)
-    · exact le_antisymm (le₁.trans le₀) le₂
+    · exact le_antisymm (hle 0) ((hle 2).trans (hle 1))
+    · exact le_antisymm ((hle 1).trans (hle 0)) (hle 2)
   let col (k : Fin w) (i : Fin 3) : Fin 10 :=
     ⟨(Nat.digits 10 (q i))[k.val]'(by rw [hw]; exact k.isLt),
       Nat.digits_lt_base (by decide) (List.getElem_mem _)⟩
@@ -257,7 +244,7 @@ private theorem vanishes (q : Fin 3 → ℕ) (hc : ∀ i, q (i+1) = step (q i)) 
   have eq : Eqns l (pack s) noBits noBits := by
     intro i
     rw [at_pack]
-    have hz : atBit noBits i = false := by fin_cases i <;> rfl
+    have hz : atBit noBits i = false := by simp [atBit, noBits]
     simp only [hz,bit,val,List.map_reverse,readDigit,Nat.ofDigits_digits,hc i,step]
     dsimp
     by_cases h : Nat.ofDigits 10 (Nat.digits 10 (q i)).reverse ≤ q i
