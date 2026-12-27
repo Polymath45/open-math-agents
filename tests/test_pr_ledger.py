@@ -670,7 +670,7 @@ class ListingModeTest(unittest.TestCase):
         self.gh.fail = lambda v: next(fails, None) if 'n' in v else None
         self.assertEqual(self.page()[0], 'page')
         self.assertEqual([c['n'] for c in self.gh.calls], [25, 12, 6])   # halved twice, then read
-        self.assertEqual(self.pager.n, 11)                                 # +5 after a good read
+        self.assertEqual(self.pager.n, 9)                                  # +5, but below the 12 that failed
         self.assertEqual(len(self.slept), 2)                               # finding 7: a pause before each retry
         self.assertTrue(all(15 <= s <= 30 for s in self.slept), self.slept)
         self.assertEqual(len(self.store.pages[0]['prs']), 6)
@@ -691,6 +691,24 @@ class ListingModeTest(unittest.TestCase):
         self.assertEqual(self.store.fails, [])
         self.assertEqual(self.store.pages, [])
         self.assertEqual(self.store.state['cursor'], 'c')
+
+    def test_a_failed_read_names_its_pr_in_the_log(self):
+        self.gh.add(1, T0 - timedelta(hours=2), [('proofs/a.lean', 'ADDED')])
+        self.gh.add(2, T0 - timedelta(hours=1), [('proofs/b.lean', 'RENAMED')])
+        self.gh.prs[2]['renamed'] = {'proofs/b.lean': 'proofs/c.lean'}
+        self.gh.fail = lambda v: RuntimeError('GitHub REST read failed') if v.get('number') == 2 else None
+        out = io.StringIO()
+        with self.assertRaises(RuntimeError), redirect_stdout(out):
+            self.page()
+        self.assertIn('PR ledger: #2: not read (RuntimeError: GitHub REST read failed)', out.getvalue())
+        self.assertNotIn('#1:', out.getvalue())
+
+    def test_the_log_carries_only_our_own_error_texts(self):
+        self.assertEqual(ledger.why(RuntimeError('PR rename\nwithout')), 'RuntimeError: PR rename?without')
+        self.assertLessEqual(len(ledger.why(ValueError('x' * 999))), 320)
+        for error in (subprocess.CalledProcessError(1, ['psql', 'postgres://user:secret@host']),
+                      subprocess.TimeoutExpired(['psql', 'postgres://user:secret@host'], 5), OSError('/a/secret')):
+            self.assertEqual(ledger.why(error), type(error).__name__)
 
     def test_overflow_files_are_read_up_to_githubs_cap(self):
         self.gh.add(1, T0 - timedelta(hours=1), [(f'proofs/x{i}.lean', 'ADDED') for i in range(250)])
@@ -715,6 +733,58 @@ class ListingModeTest(unittest.TestCase):
         self.gh.prs[2].update(open=False, updated=T0)
         row = ledger.by_number('o/r', 2, self.gh.node(2), self.root, ledger.LedgerBudget(), self.gh, T0, no_sleep)
         self.assertEqual((row['reason'], row['gone']['state']), ('too-many-files', 'CLOSED'))
+
+    def test_a_pr_whose_diff_github_cannot_work_out_does_not_stop_the_sweep(self):
+        # 26 Dec, #184590 deletes the whole repository: 0 changed files, files: null, REST: 422 diff not_available
+        self.gh.add(1, T0 - timedelta(hours=2), [('proofs/a.lean', 'ADDED')])
+        self.gh.add(2, T0 - timedelta(hours=1), [], no_list=True)
+        self.gh.add(3, T0 - timedelta(minutes=30), [('proofs/b.lean', 'ADDED')])
+        answers = [ledger.DiffUnavailable('x')] * ledger.READ_TRIES
+        self.gh.fail = lambda v: answers.pop() if answers and v.get('number') == 2 and 'page' in v else None
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.page()
+        rows = {p['pr']: p for p in self.store.pages[0]['prs']}
+        self.assertEqual([rows[n].get('reason') for n in (1, 2, 3)], [None, 'diff-unavailable', None])
+        self.assertEqual(rows[2]['files'], [])   # hidden: the sender refuses
+        self.assertIn('ALERT PR ledger: #2: GitHub cannot work out its diff', out.getvalue())
+
+    def test_any_other_failed_read_of_a_pr_without_a_file_list_stays_a_read_error(self):
+        self.gh.add(2, T0 - timedelta(hours=1), [], no_list=True)
+        self.gh.fail = lambda v: RuntimeError('GitHub REST read failed') if 'page' in v else None
+        out = io.StringIO()
+        with self.assertRaises(RuntimeError), redirect_stdout(out):
+            self.page()
+        self.assertEqual(self.store.pages, [])
+        self.assertIn('#2: no file list, and the REST read failed', out.getvalue())   # the log names the PR
+
+    def test_a_closed_pr_whose_files_github_does_not_give_does_not_stop_the_catch_up(self):
+        # 26 Dec, #184590 again, closed by then: HTTP 500 where it had been 422 diff not_available
+        self.gh.add(2, T0 - timedelta(hours=1), [], no_list=True)
+
+        def read(errors):
+            left = list(errors)
+            self.gh.fail = lambda v: left.pop() if left and 'page' in v else None
+            with redirect_stdout(io.StringIO()):
+                return ledger.by_number('o/r', 2, self.gh.node(2), self.root, ledger.LedgerBudget(), self.gh, T0,
+                                        no_sleep)
+        failed = [RuntimeError('GitHub REST read failed')] * ledger.READ_TRIES
+        with self.assertRaises(RuntimeError):   # open: still a read error
+            read(failed)
+        self.gh.prs[2].update(open=False, updated=T0)
+        row = read(failed)
+        self.assertEqual((row['reason'], row['files'], row['gone']['state']), ('diff-unavailable', [], 'CLOSED'))
+        for stop in (ledger.Deadline('x'), ledger.ingest.Throttled('x'), ledger.ingest.OverBudget('x')):
+            with self.assertRaises(type(stop)):   # the run stops: nothing is recorded
+                read([stop])
+
+    def test_only_githubs_own_diff_error_counts_as_no_diff(self):
+        real = ('{"message":"Server Error: Sorry, this diff is taking too long to generate.","errors":[{"resource":'
+                '"PullRequest","field":"diff","code":"not_available"}],"status":"422"}')
+        self.assertTrue(ledger.no_diff(real))
+        for other in ('', 'null', '[]', '{"message":"Server Error"}', '{"errors":"diff"}', '{"errors":[null]}',
+                      '{"errors":[{"field":"base","code":"not_available"}]}'):
+            self.assertFalse(ledger.no_diff(other), other)
 
     def test_a_pr_over_the_cap_whose_file_pages_fail_does_not_stop_the_sweep(self):
         # 22 Dec, #191592: 17,488 changed files, GraphQL lists 3,000 and answers files: null for the 6th page
@@ -894,6 +964,50 @@ class ListingModeTest(unittest.TestCase):
         claims = [c['through_at'] for c in self.store.catchups[before:]]
         self.assertEqual(claims, [None] * (len(claims) - 1) + [ledger.iso_ms(got[0])])   # the claim goes last
         self.assertEqual(self.store.state['caught_up_sweep'], 1)
+
+    def test_only_the_bootstrap_catch_up_has_the_runs_whole_request_budget(self):
+        # 26 Dec: 22,565 PRs to list: 400 requests a catch-up left too few for the reads by number
+        for n in range(1, 451):
+            self.gh.add(n, T0 - timedelta(hours=2), [(f'proofs/p{n}.lean', 'ADDED')],
+                        updated=T0 - timedelta(minutes=30))
+        self.assertEqual(ledger.BOOTSTRAP_REQUESTS, ledger.REQUESTS)
+        with patch.object(ledger, 'CATCHUP_REQUESTS', 20):
+            self.store.state.update(complete_sweep=1, caught_up_sweep=1, through_at=z(T0 - timedelta(hours=1)))
+            self.assertIsNone(self.catch_up())   # a later catch-up: the small bound
+            self.assertEqual(self.store.catchups, [])
+            self.store.state.update(caught_up_sweep=0)
+            self.assertIsNotNone(self.catch_up())   # the bootstrap: past it, to the end
+        self.assertEqual(self.store.state['caught_up_sweep'], 1)
+
+    def test_a_read_of_one_pr_that_fails_is_tried_again_before_the_catch_up_stops(self):
+        # 26 Dec: one HTTP 502 on one PR ended a first catch-up: its listing of 22,600 PRs (13 min) was made again
+        self.store.state.update(complete_sweep=1, through_at=z(T0 - timedelta(hours=1)))
+        for n in (1, 2, 3):
+            self.gh.add(n, T0 - timedelta(hours=2), [(f'proofs/p{n}.lean', 'ADDED')],
+                        updated=T0 - timedelta(minutes=30))
+        self.gh.prs[2].update(open=False, merged=True, merged_at=T0 - timedelta(minutes=30), merge_oid='e' * 40)
+        listings = lambda: sum('cursor' in c for c in self.gh.calls)
+        reads = lambda: sum('c' in c for c in self.gh.calls)   # the blobs at the merge commit: one read, PR 2 only
+
+        def run(errors):
+            left = list(errors)
+            self.gh.fail = lambda v: left.pop() if left and 'c' in v else None
+            self.gh.calls.clear()
+            with redirect_stdout(io.StringIO()):
+                return self.catch_up()
+        failed = RuntimeError('PR intake GraphQL read failed')
+        with self.assertRaises(RuntimeError):   # it fails every time: still a read error, no claim
+            run([failed] * ledger.READ_TRIES)
+        self.assertEqual((reads(), self.store.catchups), (ledger.READ_TRIES, []))
+        for stop in (ledger.Deadline('x'), ledger.ingest.Throttled('x'), ledger.ingest.OverBudget('x')):
+            with self.assertRaises(type(stop)):   # a stop of the run is not tried again
+                run([stop])
+            self.assertEqual((reads(), self.store.catchups), (1, []))
+        got = run([failed] * (ledger.READ_TRIES - 1))
+        self.assertEqual(got[1], [1, 2, 3])
+        self.assertEqual((reads(), listings()), (ledger.READ_TRIES, 1))   # one listing
+        row = {p['pr']: p for c in self.store.catchups for p in c['prs']}[2]
+        self.assertEqual((row['head'], row['gone']['state']), ('e' * 40, 'MERGED'))
 
     def test_a_steady_catch_up_over_its_bound_writes_nothing(self):
         # after the bootstrap a delta names what this catch-up read: all of it or nothing, as before
@@ -4720,6 +4834,64 @@ class SwitchTest(unittest.TestCase):
             self.assertNotIn('pr_ingest.py', intake)
             return
         self.assertIn('[[ $mode == blobs ]] || return 0', intake)
+
+
+class PagerRemembersTheSizeThatFailed(unittest.TestCase):
+    """26 Dec: GitHub answers 502 when a page's file lists take it over 10 s; the sweep of 25 Dec grew back into that
+    size every few pages (62 failed reads for 113 good ones)."""
+    def run_pages(self, pages, limit):
+        slept, asked = [], []
+
+        def read(repo, query, variables, root, budget):
+            asked.append(variables['n'])
+            if variables['n'] > limit():
+                raise RuntimeError('HTTP 502')
+            return {}
+        pager = ledger.Pager(sleep=slept.append)
+        for _ in range(pages):
+            pager.list(read, 'o/r', None, None, 'q', {})
+        return pager, slept, asked
+
+    def test_few_failures_at_a_steady_limit(self):
+        _, slept, asked = self.run_pages(200, lambda: 16)
+        self.assertLessEqual(len(slept), 25)                                   # before: one per two or three pages
+        self.assertGreaterEqual(sum(n for n in asked if n <= 16) / 200, 11)    # and the pages stay large
+
+    def test_the_size_comes_back_when_github_is_faster_again(self):
+        reads = [0]
+
+        def limit():
+            reads[0] += 1
+            return 16 if reads[0] < 100 else 50
+        pager, _, _ = self.run_pages(90, limit)
+        self.assertLess(pager.cap, ledger.PAGE_START)                          # GitHub is slow: the cap is down
+        reads[0] = 0
+        pager, _, _ = self.run_pages(400, limit)
+        self.assertEqual((pager.n, pager.cap), (ledger.PAGE_MAX, ledger.PAGE_MAX))
+
+    def test_the_light_pager_is_back_at_full_size_after_80_good_reads(self):
+        pager = ledger.Pager(ledger.LIGHT_START, lambda s: None, ledger.LIGHT_MIN, ledger.LIGHT_MAX)
+        fail = [True]
+
+        def read(*_):
+            if fail.pop() if fail else False:
+                raise RuntimeError('HTTP 502')
+            return {}
+        pager.list(read, 'o/r', None, None, 'q', {})                           # one 502, then a good read
+        self.assertEqual(pager.cap, 75)
+        for _ in range(79):
+            pager.list(read, 'o/r', None, None, 'q', {})
+        self.assertEqual((pager.n, pager.cap), (ledger.LIGHT_MAX, ledger.LIGHT_MAX))   # steps of 5: 100 reads
+
+    def test_never_below_the_smallest_page(self):
+        pager = ledger.Pager(sleep=lambda s: None)
+
+        def read(*_):
+            raise RuntimeError('HTTP 502')
+        for _ in range(4):
+            with self.assertRaises(RuntimeError):
+                pager.list(read, 'o/r', None, None, 'q', {})
+        self.assertEqual((pager.n, pager.cap), (ledger.PAGE_MIN, ledger.PAGE_MIN))
 
 
 if __name__ == '__main__':
