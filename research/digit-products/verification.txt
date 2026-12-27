@@ -1,0 +1,50 @@
+Lean 4 verification of the DigitProducts project
+Mathlib 0df444a360eaa60ab8c11dca51a86af692955474
+Each command is followed by exit status, elapsed seconds, and peak child RSS so far in KiB.
+Direct Lean compilation using the project's previously built Mathlib dependency.
+
+lean --version
+Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0 0.115 88372
+lean -j1 -DElab.async=false -DautoImplicit=false -DrelaxedAutoImplicit=false -o DigitProducts/Nine.olean DigitProducts/Nine.lean
+0 5.826 1921416
+lean -j1 -DElab.async=false -DautoImplicit=false -DrelaxedAutoImplicit=false -o DigitProducts/Upper.olean DigitProducts/Upper.lean
+0 34.782 2407692
+lean -j1 -DElab.async=false -DautoImplicit=false -DrelaxedAutoImplicit=false -o DigitProducts/Circuit.olean DigitProducts/Circuit.lean
+0 15.922 2407692
+lean -j1 -DElab.async=false -DautoImplicit=false -DrelaxedAutoImplicit=false -o DigitProducts.olean DigitProducts.lean
+'DigitProducts.run_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NineRun.nine_terms_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DigitProducts.exact_maximum' depends on axioms: [propext, Classical.choice, Quot.sound]
+0 2.578 2407692
+leanchecker --fresh -v DigitProducts
+replaying DigitProducts with --fresh
+0 332.532 2407692
+
+Independent checks with Python 3.12
+python3 check/verify.py
+Verified 9 terms, 769 digits in the start and 553 in the step.
+752 ordinary transitions, 40 valid endings, 28 strict departures
+68 extra transitions and 10 extra endings
+183 arcs, 75 states, 28866086883875445164586086774263639937322187513403102 digit columns in an Euler circuit
+Common prime exponents 25459877110543069286318652555094148321847684046621170 13079131391394045652363164543543283153145651618997707 2494632416513090611474255384823634379222102366428984 2611975212456255285653093421783074134339978941531324
+All checks passed.
+python3 check/construct.py
+Verified 28 terms of 697199 digits each.
+Common exponents of 2, 3, 5, 7: 584868 298137 61901 56896
+
+SHA-256 digests of formal statements, proofs and proof checkers
+9adfd2febca5e16c9caedadb4db0ab0829252c41d494f6db9f48c7a8c52b892c  DigitProducts.lean
+d6dc8604b665dd437f9f3117113c98fbce02566b1628d250441d101cf8c8c471  DigitProducts/Circuit.lean
+712a9ee36bb9777b5c05366d86d7a393bb75e1acc7eeecc080adbe426db85100  DigitProducts/Nine.lean
+ec211ff6059b9578df0757d5cda74e21ff0c54c4c1c6ce7ec606225030cca862  DigitProducts/Upper.lean
+3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71  lean-toolchain
+14909e1b12618b398af59f8d938d00bc5372fdf00d6029f582994161355ba750  lakefile.toml
+453ce72155b0b4129f5e7b3bb346ee847234bb6effe97974fc65c059236f3846  check/compact.txt
+b0f7cdba81124eb68f5e578b1a232b8e20c7c0cfb735926c7984b7bf29fe0807  check/cycle28.txt
+c5abb42916f3d2f29583fde572c81e1afe6377932e108727835fc440ec27d4e1  check/extend28.txt
+e44bb5d6e2dcce927a916c798cadc44f71d988d975ad37b63b1a44ee08bdf56d  check/upper28.txt
+248c06337f18361f212ea586e96a6d3ba0f8984cb3429c3812bbb5418fd0a61b  check/construct.py
+d450a8433b48240519aa75cad44ac45bd6267199565da960f0e6100213f2b7ce  check/verify.py
+150d234abc308085248d8dbc465d340f429a14069618b9fe89385dc737b35e53  check/verify_companion.py
+569ffa23d829884d886382a4cba514eb2da48a20e29ec7e0f27faf2767142cff  check/verify_upper.py
