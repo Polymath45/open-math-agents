@@ -1,0 +1,40 @@
+Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+Checking BridgeRecurrence.lean
+af1754dec5f541b2fd66cddb021344f6686d96766c81b3fb04b3e4d8c817169d  BridgeRecurrence.lean
+'ConvexTorch.outward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.back' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.total_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.recurrence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.block_general' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.any_schedule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.arbitrary_times' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.exists_recurrence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.cheapest_id' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.recurrence_power' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.recurrence_exponential' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.recurrence_squares' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.recurrence_twos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.sharp_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.sharp_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.small_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.squares_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.squares_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.twos_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.twos_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.fast_start' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.fast_recurrence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.power_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.power_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.exponential_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.exponential_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.powerCost_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConvexTorch.exponentialCost_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying BridgeRecurrence
+BridgeRecurrence passed kernel replay (28 axiom checks).
+Checking SmallBridge.lean
+e6df9358b00f5daa8ce39a2db5181921a4363271fd80223135e9977085be8253  SmallBridge.lean
+'BridgeTorch.below_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BridgeTorch.below_band' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BridgeTorch.below_threshold' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying SmallBridge
+SmallBridge passed kernel replay (3 axiom checks).

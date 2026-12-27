@@ -1,0 +1,169 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[top=26mm,bottom=27mm,left=26mm,right=26mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,hyperref}
+\definecolor{navy}{HTML}{142B43}
+\definecolor{teal}{HTML}{006A66}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,pdftitle={Exact recurrences for the bridge and torch problem}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\newcommand{\secname}[1]{\par\vspace{3pt}{\color{navy}\Large\bfseries #1}\par\vspace{2pt}}
+\newcommand{\step}[1]{\textcolor{teal}{\textbf{#1.}}}
+\newcommand{\NN}{\mathbb N}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\pos}[1]{\left(#1\right)_+}
+\newcommand{\dd}{\displaystyle}
+\newcommand{\linkdraft}{\href{https://github.com/gameruchral71-ctrl/bridge-torch/blob/ace2ace96c8b9e8e5ad85c5d1fc32946af6c8112/paper/main.tex}{Nyam-Osor and Claude}}
+\raggedbottom
+\begin{document}
+{\color{navy}\fontsize{24.88}{28}\selectfont\bfseries Exact recurrences for the bridge\\[2pt] and torch problem\par}
+\vspace{4pt}
+{\large Crossing times given by powers, exponentials and arbitrary\\ increasing integer sequences\par}
+\vspace{6pt}
+A single torch must accompany every crossing. Each trip carries between one and $c$ people, with $c\ge2$, and takes as long as its slowest member. Let $T(n)$ denote the minimum time to move everyone from left to right, starting with the torch and all $n$ travellers on the left. Traveller $i$ takes $f_i$ units of time. We allow groups of any legal size on the return trips.
+
+The second open question in the October 2026 draft by \linkdraft{} asks for a system of weights for $f_i=i^2$ and $f_i=2^i$. We construct such weights and obtain exact recurrences, including the initial values. A separate argument gives an eventual recurrence for every strictly increasing sequence of positive integer times.
+
+\secname{1. Exact formulas for every population size}
+\step{Theorem 1} For each row below take the indicated $b$ and $L$. For $1\le n\le c$, the optimum is $T(n)=f_n$. For $1\le r<b$, the remaining initial values are
+\[
+ T(c+r)=f_{c+r}+f_1+f_{r+1}.
+\]
+For all $n\ge b$ the exact recurrence is
+\[
+ \boxed{\displaystyle T(n+c)=T(n)+f_{n+c}+L-\varepsilon(n).}
+\]
+Here $\varepsilon(n)=2$ in the powers-of-two row when $c\ge3$ and $n=c+1$. It is zero in every other case.
+\begin{center}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Crossing times & Condition & $b$ & $L$\\ \midrule
+$i^2$ & & $\min(c,4)$ & $9$\\
+$2^i$ & & $\min(c,3)$ & $10$\\
+$i^d$ & $d\ge3$ integral & $2$ & $1+2\cdot 2^d$\\
+$a^i$ & $a\ge3$ integral & $2$ & $a+2a^2$\\ \bottomrule
+\end{tabular}
+\end{center}
+\step{Example} Take $c=4$ and $f_i=2^i$. Then $T(5)=38$ and $T(9)=38+512+8=558$. A schedule attaining 558 sends $\{1,2,3\}$ across, returns 1, sends $\{6,7,8,9\}$, returns 2, then sends $\{1,2,4,5\}$. Its cost is $8+2+512+4+32$. This is two units cheaper than repeating the usual two-runner construction.
+\newpage
+\secname{2. The weights and their lower bound}
+Write $L=f_1+2f_2$ and $\Delta_i=f_i-f_{i-1}$ for $i\ge2$. For each sequence in Theorem 1 the differences are nondecreasing. Give the first $c$ people the weights
+\[
+ p_1=2f_2,\qquad p_2=f_1+f_2,\qquad p_i=\Delta_i\quad (3\le i\le c).
+\]
+Sort these $c$ numbers in increasing order, allowing ties, to obtain $u_1,\dots,u_c$. Keep the original $p_i$ assigned to people. Extend the sorted sequence and the weights by
+\[
+ u_i=u_{i-c}+\Delta_i,\qquad p_i=u_i\quad(i>c).
+\]
+Put $P(n)=\sum_{i=1}^n u_i$ and $P(0)=0$.
+
+\step{Ordering} For squares, the unsorted list starts $8,5,5,7,9,11,\ldots$ and for powers of two it starts $8,6,4,8,16,\ldots$, truncated at $c$. For the other two rows $f_3\ge3f_2$, so only the first two weights need swapping. Consequently the sorting affects at most the first $b$ positions. In each case $u_c-u_1\le\Delta_{c+1}$. Indeed, for $c=2$ this follows from $f_2-f_1\le\Delta_3$. For $c\ge3$ we have $u_c=\max(2f_2,\Delta_c)$, and the short lists above or $\Delta_3\ge2f_2$ give the inequality. Thus $u_{c+1}\ge u_c$. Induction using the recursion makes the entire sequence nondecreasing.
+
+\step{Windows} For $2\le m\le c$ the sum of the first $m$ assigned weights is $f_m+L$, by telescoping. Hence $P(c)=f_c+L$. Advancing a window of length $c$ from endpoint $i-1$ to $i$ adds $u_i-u_{i-c}=\Delta_i$, which proves
+\[
+ P(r+c)=P(r)+f_{r+c}+L\qquad (r\ge0). \tag{1}
+\]
+For any forward trip with largest label $M\ge c$, its weight is at most the sum of the last $c$ sorted weights through $M$, namely $f_M+L$. For $M<c$ the prefix bound just proved gives the same result, with $M=1$ immediate.
+
+\step{Returns} Every person satisfies $f_i+p_i\ge L$. This follows directly for $i=1,2$. For $i\ge3$ in the first two rows we have $f_i\ge8$ and $p_i\ge4$. For the last two rows $f_i\ge f_3\ge3f_2>L$. Thus a nonempty return group of weight $w$ and cost $t$ has $t+w\ge L$.
+
+\step{Summation} In any complete schedule there is exactly one more outward trip than return. The net weight transported is $\sum_{i\le n}p_i$. Summing the outward and return inequalities gives
+\[
+ T(n)+L\ \ge\ \sum_{i=1}^n p_i\ =\ P(n)\qquad (n\ge b). \tag{2}
+\]
+The final equality uses the fact that the reordering fixes every index above $b$.
+\newpage
+\secname{3. Schedules attaining the bound}
+When $n\le c$ everyone can cross together. No schedule can be cheaper, since the slowest person must cross. This proves the first initial values and equality in (2) for $b\le n\le c$.
+
+\step{Short remainders} Let $n=c+r$ with $1\le r<b$. Send person 1 together with the $c-1$ slowest people and return person 1. The remaining people are $1,\ldots,r+1$, who cross together. This costs
+\[
+ f_{c+r}+f_1+f_{r+1}.
+\]
+By (1) this attains the bound if $P(r)=f_1+f_{r+1}$. For squares the required partial sums are $5,10,17$, using only the terms with $r<b$. For the two faster-growing families only $r=1$ is needed and $u_1=f_1+f_2$. For powers of two with $c=2$ the first price is 6. With $c\ge3$ the two sums are 4 and 10. Only the first falls short.
+
+\step{The exceptional population} For $f_i=2^i$, $c\ge3$ and $n=c+1$, there must be at least two outward trips. With exactly two, their combined size is at least $c+2$, so each carries at least two people. Apart from the trip carrying person $n$, the other trip costs at least 4 and the return at least 2. With three or more outward trips, the other trips and returns cost at least 8. Thus
+\[
+ T(c+1)=2^{c+1}+6=P(c+1)-L+2 .
+\]
+At $n=2c+1$ we can recover the two units. Send $1,2,3$, return 1, send the $c$ slowest people, return 2 and send $1,2,4,\ldots,c+1$. This costs
+\[
+ 8+2+2^{2c+1}+4+2^{c+1}=P(2c+1)-L .
+\]
+
+\step{Induction} For $n\ge b$, send $1,2$, return 2, send the $c$ new people $n+1,\ldots,n+c$, and return 1. Exactly the first $n$ people remain on the original bank, so
+\[
+ T(n+c)\le T(n)+f_{n+c}+L.
+\]
+By (1) and (2), whenever the lower bound is attained at $n$ it is attained at $n+c$. The initial values and the special schedule at $2c+1$ cover every residue class. Hence (2) is tight everywhere in its range except for the single population just described. Substituting that value gives the adjustment in Theorem 1.\hfill$\square$
+
+\vspace{7pt}
+\step{What the adjustment means} In the powers-of-two case the usual two-runner construction costs two units too much when applied to an optimal schedule for $c+1$. The three-runner opening above is what lets the larger instance attain the bound again.
+
+\newpage
+\secname{4. Arbitrary increasing integer times}
+\step{Theorem 2} Fix $c\ge2$ and strictly increasing positive integer times $f_1,f_2,\ldots$. Put $W(r)=f_r+\sum_{i=1}^r f_i$ and choose \emph{any} minimizer $k$ of $W(r)/(r-1)$ for $2\le r\le c$. There is an $N$ such that, for all $n\ge N$,
+\[
+ \boxed{\displaystyle T(n+c(k-1))=T(n)+W(k)+\sum_{j=1}^{k-1} f_{n+cj}.}
+\]
+This statement makes no convexity assumption. It does not give an explicit $N$.
+
+\step{Upper bound} For $n\ge k$, send $1,\ldots,k$ across. Return one of them and alternate full outward groups of $c$ new people with individual returns of the other runners. Split the new people into consecutive groups of size $c$. The original $n$ people are now ready to execute an optimal schedule. This proves the upper inequality.
+
+\step{A lower bound with matching increments} Use $D=k-1$, $W=W(k)$ and $H=(c-1)W$. Measure time in units of $1/D$. Set $g_0=0$ and
+\[
+ g_i=(Df_i-H)_+,\qquad
+ v_i=\begin{cases} W & Df_i\ge H,\\ (W-Df_i)_+ & Df_i<H.\end{cases}
+\]
+Here $x_+=\max(x,0)$. If $S$ is the set of people still on the left, put
+\[
+ \Phi(S)=\sum_{i\in S}v_i+
+ \sum_{i\ge1}(g_i-g_{i-1})\ceil{\frac{\#\{j\in S:j\ge i\}}{c}} .
+\]
+Both sums have finite support. A forward trip with maximum $M$ decreases each ceiling by at most one, and only at levels $i\le M$. So the second sum drops by at most $g_M$. If $Df_M\ge H$, the whole drop is at most $cW+g_M=Df_M+W$.
+
+If $Df_M<H$, let $r$ be the number of passengers with positive $v_i$. For $r\ge2$, the drop is at most $rW-D\sum_{i=1}^r f_i\le W+Df_r\le W+Df_M$ by the minimizing property of $k$. For $r\le1$ the drop is at most $W$.
+
+On a return, the second sum cannot decrease. Any returning passenger $i$ has $v_i+Df_i\ge W$. Summing gives $P_n:=\Phi(\{1,\ldots,n\})\le DT(n)+W$.
+
+\step{Stabilization} Once $Df_n\ge H$, adding $c$ people increases the first sum by $cW$. Every ceiling up through $n+c$ increases by exactly one. Hence $P_{n+c}-P_n=Df_{n+c}+W$. After $D$ such blocks the increment matches $D$ times the upper bound's added cost. Thus $DT(n)+W-P_n$ is an eventually nonincreasing sequence of nonnegative integers on each residue class modulo $cD$. Each class stabilizes, proving equality.\hfill$\square$
+\newpage
+\secname{5. Scope and verification}
+\step{Relation to earlier work} Backhouse and Truong study optimal schedules for general times and capacities using dynamic programming [1]. Thang Pang Ern and Gerard Sayson [2] study several variants, including the consecutive case $f_i=i$. The October draft [3] treats consecutive times and asks about weights for $i^2$ and $2^i$. Theorem 1 addresses that question. Theorem 2 explains why a recurrence persists even for irregular increasing integer times.
+
+For consecutive times the cost of a runner group of size $r$ is $r(r+3)/2$. For $c\ge3$ its ratio to $r-1$ is minimized at $r=3$, since the difference from $9/2$ is $(r-3)^2/(2(r-1))$. Theorem 2 then gives the known eventual increment $2n+3c+9$ on adding $2c$ people. The preprint record [4] also announces a solution for all positive populations with consecutive times. We make no priority claim for that case.
+
+\step{Formalization} The accompanying \texttt{BridgeRecurrence.lean} uses Lean 4.33.1 and Mathlib v4.33.1. A schedule is defined inductively from a last trip or an outward trip followed by a legal return and a shorter schedule. Existence of an optimum is proved for every positive population when $c\ge2$. The relevant declarations in the namespace \texttt{ConvexTorch} include
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Result & Lean declarations \\ \midrule
+Weights and lower bound & \texttt{sharp\_window}, \texttt{sharp\_lower} \\
+Initial values & \texttt{small\_exact}, \texttt{squares\_initial}, \texttt{twos\_initial} \\
+Exact recurrences & \texttt{squares\_all}, \texttt{twos\_all} \\
+Higher powers and bases & \texttt{power\_all}, \texttt{exponential\_all} \\
+Certified cost functions & \texttt{powerCost\_optimal}, \texttt{exponentialCost\_optimal} \\
+Arbitrary increasing times & \texttt{arbitrary\_times}, \texttt{exists\_recurrence} \\
+\bottomrule
+\end{tabular}
+\end{center}
+For example, \texttt{exponentialCost 2 4 9} evaluates to 558. Both functions return a feasible duration and the theorems prove that no legal schedule is cheaper.
+
+\step{Independent numerical check} A shortest-path computation allowed every legal group in either direction. All 364 direct comparisons with Theorem 1 agreed for $1\le n\le13$, $2\le c\le8$ and the four families $i^2,2^i,i^3,3^i$. The universal proofs do not depend on these calculations.
+
+\step{References}\par
+{\small
+[1] R. Backhouse and H. Truong. \href{https://www.sciencedirect.com/science/article/pii/S0167642315000118}{The capacity-$C$ torch problem}. \emph{Science of Computer Programming} 102 (2015), 76--107.\par
+[2] Thang Pang Ern and G. Sayson. \href{https://cs.uwaterloo.ca/journals/JIS/VOL29/Ern/ern6.html}{Some Generalizations of the Bridge and Torch Problem}. \emph{Journal of Integer Sequences} 29 (2026), Article 26.5.6.\par
+[3] U. Nyam-Osor and Claude. \href{https://github.com/gameruchral71-ctrl/bridge-torch/blob/ace2ace96c8b9e8e5ad85c5d1fc32946af6c8112/paper/main.tex}{The bridge and torch problem with crossing times $1,2,\ldots,n$}. Draft of 18 October 2026, final section, question 2.\par
+[4] A. \c{C}ak{\i}r. \href{https://doi.org/10.5281/zenodo.25688911}{Exact solutions to the bridge and torch problem for arbitrary capacities with consecutive crossing times}. Zenodo record, 27 December 2026.\par}
+\end{document}

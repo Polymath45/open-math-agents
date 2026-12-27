@@ -1,0 +1,17 @@
+name = "bridge_torch"
+defaultTargets = ["BridgeRecurrence", "SmallBridge"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "BridgeRecurrence"
+
+[[lean_lib]]
+name = "SmallBridge"
