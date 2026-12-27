@@ -1,5 +1,12 @@
 import OMAReductions.R_Erdos1182_erdos_1182_variants_small_values_R2_H2_R1_H2_R2_H1_R1_H2_R1_H1_R1_H2_R1
 
+-- Prior proof on main
+-- Credit: @MonMothma1ABY
+-- Credit: @kumagi
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/c672bb5b474fc99f0823f3c6cd24909629a1b72f/proofs/Erdos1182.erdos_1182.variants.small_values.R2.H2.R1.H2.R2.H1.R1.H2.R1.H2.R1.H1.R1.H2.R1.H1.lean
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/368303
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/Erdos1182.erdos_1182.variants.small_values.R2.H2.R1.H2.R2.H1.R1.H2.R1.H2.R1.lean
+
 -- Step Erdos1182.erdos_1182.variants.small_values.R2.H2.R1.H2.R2.H1.R1.H2.R1.H1.R1.H2.R1.H1: hypothesis H1 of reduction Erdos1182.erdos_1182.variants.small_values.R2.H2.R1.H2.R2.H1.R1.H2.R1.H1.R1.H2.R1
 -- Credit: @Polymath45
 -- H1 := ∀ n : ℕ, 12 ≤ n → n ≤ 13 → ∀ Q : SimpleGraph (Fin n),   Maximal (fun D : SimpleGraph (Fin n) => D.CliqueFree 3) Q →   (∀ i j, (∀ k, Q.Adj i k ↔ Q.Adj j k) → i=j) →   ∀ f : Fin 18 → Fin n, Function.Surjective f →   (∀ z, ((univ:Finset (Fin 18)).filter (fun x=>f x=z)).card≤2) →   let P := Q.comap f   let w (i:Fin n):Nat:=((univ:Finset (Fin 18)).filter (fun x=>f x=i)).card   Maximal (fun D : SimpleGraph (Fin 18) => D.CliqueFree 3) P →   (¬∃ f : Fin 10 ↪ Fin 18, ∀ i j, i<j → (618970019714747783169716278 : ℕ).testBit (i.val*10+j.val)=false → ¬P.Adj (f i) (f j)) →   (∀ S:Finset (Fin 18),P.IsIndepSet (S:Set (Fin 18))→S.card≤6) →   (∀ v, 4 ≤ P.degree v ∧ P.degree v ≤ 6) →   (∀ i,1≤w i ∧ w i≤2) → (∑ i:Fin n,w i)=18 →   (∀ A:Finset (Fin n),Q.IsIndepSet (A:Set (Fin n))→(∑ i∈A,w i)≤6) →   (∀ i,4≤∑ j∈Q.neighborFinset i,w j ∧ (∑ j∈Q.neighborFinset i,w j)≤6) →   (∀ v,P.degree v=4→     let S:=P.neighborFinset v     let X:=univ\insert v S     6≤(X.filter fun x=>(S.filter (P.Adj x)).card=1).card) →   False
